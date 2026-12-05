@@ -19,6 +19,9 @@ import univers.debian as version
 from univers.debian import Version
 from univers.debian import compare_strings
 from univers.debian import compare_versions
+from univers.versions import DebianVersion
+from univers.version_range import DebianVersionRange
+from univers.version_range import VersionRange
 
 """
 Parse, compare and sort Debian package versions.
@@ -170,6 +173,44 @@ class DebianVersionTest(TestCase):
         assert compare_versions("2:0.0.44-1", "2:0.0.44-nobin") == -1
         assert compare_versions("2:0.0.44-nobin", "2:0.0.44-1") == 1
         assert compare_versions("2:0.0.44-1", "2:0.0.44-1") == 0
+
+    def test_Version_equality_uses_dpkg_semantics(self):
+        # dpkg ignores leading zeroes and treats an empty revision as zero.
+        assert Version.from_string("0.08") == Version.from_string("0.8")
+        assert Version.from_string("0:0.8") == Version.from_string("0.08")
+        assert Version.from_string("1.0") == Version.from_string("1.0-0")
+        assert Version.from_string("1.0") == Version.from_string("1.0-00")
+        assert Version.from_string("1.0~rc1") == Version.from_string("1.0~rc01")
+        assert Version.from_string("0.08") != Version.from_string("0.9")
+
+    def test_Version_hash_matches_equality(self):
+        equal_versions = [
+            Version.from_string("0.08"),
+            Version.from_string("0.8"),
+            Version.from_string("0:0.8"),
+        ]
+        assert len(set(equal_versions)) == 1
+        assert len({hash(v) for v in equal_versions}) == 1
+
+        equal_versions = [
+            Version.from_string("1.0"),
+            Version.from_string("1.0-0"),
+            Version.from_string("1.0-00"),
+        ]
+        assert len(set(equal_versions)) == 1
+        assert len({hash(v) for v in equal_versions}) == 1
+
+        assert Version.from_string("1.0") != Version.from_string("1.0-1")
+        assert len({Version.from_string("1.0"), Version.from_string("1.0-1")}) == 2
+
+    def test_Version_equality_in_constraints(self):
+        version = DebianVersion("0.08")
+        assert version == DebianVersion("0.8")
+        assert hash(version) == hash(DebianVersion("0.8"))
+        assert version in DebianVersionRange.from_native("(= 0.8)")
+        assert version in VersionRange.from_string("vers:deb/<=0.8")
+        assert version in VersionRange.from_string("vers:deb/>=0.01|<=0.8")
+        assert version not in VersionRange.from_string("vers:deb/>0.8")
 
     @pytest.mark.xfail(reason="Not yet supported")
     def test_can_parse_complex_version_is_not_invalid(self):

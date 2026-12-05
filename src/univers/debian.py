@@ -100,15 +100,24 @@ class Version(object):
         return str(self)
 
     def __hash__(self):
-        return hash(self.tuple())
+        return hash(
+            (
+                self.epoch,
+                version_string_key(self.upstream),
+                version_string_key(self.revision),
+            )
+        )
 
     def __eq__(self, other):
         if not isinstance(other, self.__class__):
             return NotImplemented
-        return self.tuple() == other.tuple()
+        return compare_versions(self, other) == 0
 
     def __ne__(self, other):
-        return not self.__eq__(other)
+        result = self.__eq__(other)
+        if result is NotImplemented:
+            return result
+        return not result
 
     def __lt__(self, other):
         if not isinstance(other, self.__class__):
@@ -370,6 +379,25 @@ def get_non_digit_prefix(characters):
     while characters and not characters[0].isdigit():
         prefix.append(characters.pop(0))
     return prefix
+
+
+def version_string_key(value):
+    """
+    Return a hashable key for a Debian version string such that two strings
+    that compare equal with ``compare_strings()`` have equal keys.
+
+    Leading zeroes and an empty revision therefore hash the same as their
+    normalized form, keeping ``Version.__hash__`` consistent with the dpkg
+    equality used by ``Version.__eq__``.
+    """
+    characters = list(value or "0")
+    key = []
+    while characters:
+        non_digits = "".join(get_non_digit_prefix(characters))
+        digits = get_digit_prefix(characters)
+        key.append(("s", non_digits))
+        key.append(("n", digits))
+    return tuple(key)
 
 
 # a mapping of characters to integers representing the Debian sort order.
