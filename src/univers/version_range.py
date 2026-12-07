@@ -419,12 +419,34 @@ class NpmVersionRange(VersionRange):
                                 VersionConstraint(comparator="<", version=high),
                             ]
                         )
-                    elif constraint.endswith(".x") or constraint.startswith("~"):
+                    elif constraint.startswith("~"):
+                        base_version = vrc(constraint.lstrip("~"))
+                        prerelease = base_version.value.prerelease
+
+                        if prerelease:
+                            base_version.value.prerelease = ()
+                            high = base_version.next_minor()
+                            base_version.value.prerelease = prerelease
+
+                            constraints.extend(
+                                [
+                                    VersionConstraint(comparator=">=", version=base_version),
+                                    VersionConstraint(comparator="<", version=high),
+                                ]
+                            )
+                        else:
+                            constraints.extend(
+                                get_npm_version_constraints_from_semver_npm_spec(
+                                    string=constraint, cls=cls
+                                )
+                            )
+                    elif constraint.endswith(".x"):
                         constraints.extend(
                             get_npm_version_constraints_from_semver_npm_spec(
                                 string=constraint, cls=cls
                             )
                         )
+
                     else:
                         comparator, version_constraint = split_req(
                             string=constraint,
