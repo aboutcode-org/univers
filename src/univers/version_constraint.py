@@ -544,11 +544,21 @@ def contains_version(version, constraints):
             first_iteration = False
 
         # If current comparator is ">" or >=" and next comparator is "<" or <="
-        # and the "tested version" is greater than the current version
-        # and the "tested version" is less than the next version
-        # then the "tested version" is IN the range. Check is finished.
+        # and the "tested version" satisfies both the current and next
+        # constraints, then the "tested version" is IN the range.
         if cur_comp in (">", ">=") and nxt_comp in ("<", "<="):
-            if version > cur_constraint.version and version < nxt_constraint.version:
+            lower_match = (
+                version > cur_constraint.version
+                if cur_comp == ">"
+                else version >= cur_constraint.version
+            )
+            upper_match = (
+                version < nxt_constraint.version
+                if nxt_comp == "<"
+                else version <= nxt_constraint.version
+            )
+
+            if lower_match and upper_match:
                 return True
 
         # If current comparator is "<" or <=" and next comparator is ">" or >="

@@ -234,7 +234,28 @@ class EnhancedSemanticVersion(semantic_version.Version):
     @property
     def precedence_key(self):
         key = super(EnhancedSemanticVersion, self).precedence_key
-        return key + (self.build or ())
+        return key[:4] + (self.build or ())
+
+    def __lt__(self, other):
+        if not isinstance(other, self.__class__):
+            return NotImplemented
+        return self.precedence_key < other.precedence_key
+
+    def __le__(self, other):
+        if not isinstance(other, self.__class__):
+            return NotImplemented
+        return self.precedence_key <= other.precedence_key
+
+    def __gt__(self, other):
+        if not isinstance(other, self.__class__):
+            return NotImplemented
+        return self.precedence_key > other.precedence_key
+
+    def __ge__(self, other):
+        if not isinstance(other, self.__class__):
+            return NotImplemented
+        return self.precedence_key >= other.precedence_key
+
 
 
 class SemverVersion(Version):
