@@ -18,6 +18,7 @@ from univers.version_range import DatetimeVersionRange
 from univers.version_range import IntdotVersionRange
 from univers.version_range import InvalidVersionRange
 from univers.version_range import MattermostVersionRange
+from univers.version_range import NpmVersionRange
 from univers.version_range import OpensslVersionRange
 from univers.version_range import PypiVersionRange
 from univers.version_range import VersionRange
@@ -31,6 +32,7 @@ from univers.versions import OpensslVersion
 from univers.versions import PypiVersion
 from univers.versions import SemverVersion
 from univers.versions import Version
+
 
 TEST_DATA_PARENT = Path(__file__).parent / "data" / "schema" / "range"
 TEST_DATA_PARENT_GITLAB = TEST_DATA_PARENT / "gitlab"
@@ -219,6 +221,12 @@ def test_AlpineLinuxVersionRange_from_versions():
     version_range = AlpineLinuxVersionRange.from_versions(sequence)
     assert version_range == expected
 
+def test_npm_prerelease_tilde_range():
+    version_range = NpmVersionRange.from_native("~1.1.1-rc.0")
+
+    assert str(version_range) == "vers:npm/>=1.1.1-rc.0|<1.2.0"
+    assert SemverVersion("1.1.1-rc.1") in version_range
+    assert SemverVersion("1.2.0") not in version_range
 
 def test_AlpineLinuxVersionRange_has_apk_scheme():
     sequence = ["3.18.0", "2.14.9-r1", "3.0.0"]
