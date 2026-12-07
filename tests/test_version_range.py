@@ -25,12 +25,14 @@ from univers.version_range import build_range_from_snyk_advisory_string
 from univers.version_range import from_gitlab_native
 from univers.versions import AlpineLinuxVersion
 from univers.versions import DatetimeVersion
+from univers.versions import GolangVersion
 from univers.versions import IntdotVersion
 from univers.versions import LexicographicVersion
 from univers.versions import OpensslVersion
 from univers.versions import PypiVersion
 from univers.versions import SemverVersion
 from univers.versions import Version
+
 
 TEST_DATA_PARENT = Path(__file__).parent / "data" / "schema" / "range"
 TEST_DATA_PARENT_GITLAB = TEST_DATA_PARENT / "gitlab"
@@ -79,6 +81,12 @@ def test_range_containment(test_case):
     test = TestVersionRangeContainment.from_data(data=test_case)
     test.assert_result()
 
+
+def test_golang_version_range_containment_with_build_metadata():
+    version_range = VersionRange.from_string("vers:golang/>=v20.10.0|<v20.10.14")
+    version = GolangVersion("v20.10.0+incompatible")
+
+    assert version in version_range
 
 class TestVersionRangeRoundtrip(SchemaDrivenVersTest):
     def roundtrip(self):

@@ -65,6 +65,13 @@ def test_enhanced_semantic_version():
         EnhancedSemanticVersion("1.2.3-pre.1+build.1").precedence_key
         != EnhancedSemanticVersion("1.2.3-pre.1+build.0").precedence_key
     )
+    # Build metadata must be compared using its raw string value.
+    numeric_build = EnhancedSemanticVersion("2.0.13+2")
+    alphanumeric_build = EnhancedSemanticVersion("2.0.13+0alpha")
+
+    assert alphanumeric_build < numeric_build
+    assert numeric_build > alphanumeric_build
+    assert numeric_build != alphanumeric_build
 
 
 def test_semver_version():
