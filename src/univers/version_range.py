@@ -4,6 +4,7 @@
 #
 # Visit https://aboutcode.org and https://github.com/aboutcode-org/univers for support and download.
 
+import re
 from typing import List
 from typing import Union
 
@@ -497,14 +498,33 @@ class GemVersionRange(VersionRange):
         more than three segments and the operators are also different.
         """
 
-        gr = gem.GemRequirement.from_string(string).simplify()
-
         constraints = []
-        for gc in gr.constraints:
-            version = cls.version_class(str(gc.version))
-            op = cls.vers_by_native_comparators[gc.op]
-            vc = VersionConstraint(comparator=op, version=version)
-            constraints.append(vc)
+        requirement_pattern = re.compile(gem.GemRequirement.PATTERN_RAW)
+
+        # GitLab gem ranges use "||" between alternative ranges and spaces
+        # between constraints, unlike native RubyGems comma-separated ranges.
+        for range_string in string.split("||"):
+            requirements = []
+            position = 0
+            for match in requirement_pattern.finditer(range_string):
+                separator = range_string[position : match.start()]
+                if separator.strip(" \t\r\n,()"): 
+                    raise gem.InvalidRequirementError(
+                        f"Illformed requirement {string!r}"
+                    )
+                requirements.append(match.group(0).strip())
+                position = match.end()
+
+            trailing = range_string[position:]
+            if not requirements or trailing.strip(" \t\r\n,()"): 
+                raise gem.InvalidRequirementError(f"Illformed requirement {string!r}")
+
+            gr = gem.GemRequirement(*requirements).simplify()
+            for gc in gr.constraints:
+                version = cls.version_class(str(gc.version))
+                op = cls.vers_by_native_comparators[gc.op]
+                vc = VersionConstraint(comparator=op, version=version)
+                constraints.append(vc)
 
         return cls(constraints=constraints)
 
