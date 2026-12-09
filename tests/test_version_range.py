@@ -18,6 +18,7 @@ from univers.version_range import DatetimeVersionRange
 from univers.version_range import IntdotVersionRange
 from univers.version_range import InvalidVersionRange
 from univers.version_range import MattermostVersionRange
+from univers.version_range import NpmVersionRange
 from univers.version_range import OpensslVersionRange
 from univers.version_range import PypiVersionRange
 from univers.version_range import VersionRange
@@ -458,3 +459,60 @@ def test_version_range_lexicographic():
     assert LexicographicVersion(-123) in VersionRange.from_string("vers:lexicographic/<~")
     assert LexicographicVersion(None) in VersionRange.from_string("vers:lexicographic/*")
     assert LexicographicVersion("ABC") in VersionRange.from_string("vers:lexicographic/>abc|<=None")
+
+
+@pytest.mark.parametrize(
+    "native, expected",
+    [
+        ("1", "vers:npm/>=1.0.0|<2.0.0"),
+        ("1.2", "vers:npm/>=1.2.0|<1.3.0"),
+        ("1.X", "vers:npm/>=1.0.0|<2.0.0"),
+        ("^0", "vers:npm/>=0.0.0|<1.0.0"),
+        ("^0.0", "vers:npm/>=0.0.0|<0.1.0"),
+        ("^0.x", "vers:npm/>=0.0.0|<1.0.0"),
+        ("^1.x", "vers:npm/>=1.0.0|<2.0.0"),
+        ("^1.2.x", "vers:npm/>=1.2.0|<2.0.0"),
+        ("^0.2.x", "vers:npm/>=0.2.0|<0.3.0"),
+        (">1", "vers:npm/>=2.0.0"),
+        (">1.2", "vers:npm/>=1.3.0"),
+        ("<1.2", "vers:npm/<1.2.0"),
+        ("<=1", "vers:npm/<2.0.0"),
+        ("<=1.2", "vers:npm/<1.3.0"),
+        (">= 1.x", "vers:npm/>=1.0.0"),
+        ("<1.2.3 >0.1", "vers:npm/>=0.2.0|<1.2.3"),
+        ("<1.2 || >2", "vers:npm/<1.2.0|>=3.0.0"),
+        ("x", "vers:npm/*"),
+        ("", "vers:npm/*"),
+    ],
+)
+def test_npm_range_from_native_partial_versions(native, expected):
+    assert str(NpmVersionRange.from_native(native)) == expected
+
+
+@pytest.mark.parametrize(
+    "native, version, expected",
+    [
+        ("1", "1.4.2", True),
+        ("1", "2.0.0", False),
+        ("1.2", "1.2.9", True),
+        ("1.2", "1.3.0", False),
+        ("^0", "0.2.5", True),
+        ("^0", "1.0.0", False),
+        ("^0.0", "0.0.3", True),
+        ("^0.0", "0.1.0", False),
+        ("^1.x", "1.0.0", True),
+        ("^1.x", "2.0.0", False),
+        (">1.2", "1.2.9", False),
+        (">1.2", "1.3.0", True),
+        ("<=1", "1.9.9", True),
+        ("<=1", "2.0.0", False),
+        ("<=1.2", "1.2.3", True),
+        ("<=1.2", "1.3.0", False),
+        ("<1.2.3 >0.1", "0.1.5", False),
+        ("<1.2.3 >0.1", "0.2.0", True),
+        ("<1.2 || >2", "2.3.4", False),
+        ("<1.2 || >2", "3.0.0", True),
+    ],
+)
+def test_npm_range_partial_versions_contain_the_node_semver_matches(native, version, expected):
+    assert (SemverVersion(version) in NpmVersionRange.from_native(native)) is expected
