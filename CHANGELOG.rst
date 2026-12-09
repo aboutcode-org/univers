@@ -1,6 +1,12 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+- Support GitLab-style ``||`` separated gem version ranges in
+  ``GemVersionRange.from_native`` https://github.com/aboutcode-org/univers/issues/50
+
 Version v32.0.1
 ----------------
 
