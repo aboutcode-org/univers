@@ -456,6 +456,57 @@ def sort_constraints(constraints):
     return consts
 
 
+def intersect_constraints(constraints):
+    """
+    Return a list of GemConstraints that match the same versions as the
+    ``constraints`` that must all be satisfied, keeping only the tightest lower
+    and upper bounds and the "!=" constraints within these bounds. Return the
+    ``constraints`` unchanged when they use "=" or "~>" or when no version can
+    satisfy them.
+
+    For example::
+    >>> gcs = [GemConstraint(">=", GemVersion("1.0")), GemConstraint(">=", GemVersion("1.2"))]
+    >>> gcs.append(GemConstraint("<", GemVersion("2")))
+    >>> gcs.append(GemConstraint("<=", GemVersion("3")))
+    >>> intersect_constraints(gcs) == [gcs[1], gcs[2]]
+    True
+    """
+    if any(gc.op not in (">", ">=", "<", "<=", "!=") for gc in constraints):
+        return constraints
+
+    lower = upper = None
+    for gc in constraints:
+        if gc.op in (">", ">="):
+            # at the same version, ">" is tighter than ">="
+            if lower is None or (gc.version, gc.op == ">") > (lower.version, lower.op == ">"):
+                lower = gc
+        elif gc.op in ("<", "<="):
+            # at the same version, "<" is tighter than "<="
+            if upper is None or (gc.version, gc.op == "<=") < (upper.version, upper.op == "<="):
+                upper = gc
+
+    if lower and upper:
+        if lower.version > upper.version:
+            return constraints
+        if lower.version == upper.version and (lower.op == ">" or upper.op == "<"):
+            return constraints
+
+    merged = [gc for gc in (lower, upper) if gc]
+    for gc in constraints:
+        if gc.op != "!=":
+            continue
+        if lower and (
+            gc.version < lower.version or (gc.version == lower.version and lower.op == ">")
+        ):
+            continue
+        if upper and (
+            gc.version > upper.version or (gc.version == upper.version and upper.op == "<")
+        ):
+            continue
+        merged.append(gc)
+    return merged
+
+
 def tilde_comparator(version, requirement, trace=False):
     """
     Return True if ``version`` GemVersion satisfies ``requirement`` GemVersion
@@ -565,7 +616,7 @@ class GemRequirement:
                 constraints.extend(low_high)
             else:
                 constraints.append(const)
-        return GemRequirement(*sort_constraints(constraints))
+        return GemRequirement(*sort_constraints(intersect_constraints(constraints)))
 
     def __eq__(self, other):
         if not isinstance(other, self.__class__):
