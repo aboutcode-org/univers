@@ -15,6 +15,7 @@ from univers.version_range import PURL_TYPE_BY_GITLAB_SCHEME
 from univers.version_range import RANGE_CLASS_BY_SCHEMES
 from univers.version_range import AlpineLinuxVersionRange
 from univers.version_range import DatetimeVersionRange
+from univers.version_range import GemVersionRange
 from univers.version_range import IntdotVersionRange
 from univers.version_range import InvalidVersionRange
 from univers.version_range import MattermostVersionRange
@@ -29,6 +30,7 @@ from univers.versions import IntdotVersion
 from univers.versions import LexicographicVersion
 from univers.versions import OpensslVersion
 from univers.versions import PypiVersion
+from univers.versions import RubygemsVersion
 from univers.versions import SemverVersion
 from univers.versions import Version
 
@@ -458,3 +460,30 @@ def test_version_range_lexicographic():
     assert LexicographicVersion(-123) in VersionRange.from_string("vers:lexicographic/<~")
     assert LexicographicVersion(None) in VersionRange.from_string("vers:lexicographic/*")
     assert LexicographicVersion("ABC") in VersionRange.from_string("vers:lexicographic/>abc|<=None")
+
+
+@pytest.mark.parametrize(
+    "native, expected",
+    [
+        (">= 1.0, ~> 1.2", "vers:gem/>=1.2|<2"),
+        ("~> 1.2.3, >= 1.2.5", "vers:gem/>=1.2.5|<1.3"),
+        ("> 1.0, >= 1.0, < 2, <= 2", "vers:gem/>1.0|<2"),
+        (">= 1.0, != 1.5, != 0.5, < 2", "vers:gem/>=1.0|!=1.5|<2"),
+    ],
+)
+def test_gem_range_from_native_combined_requirements(native, expected):
+    assert str(GemVersionRange.from_native(native)) == expected
+
+
+@pytest.mark.parametrize(
+    "native, version, expected",
+    [
+        (">= 1.0, ~> 1.2", "1.1", False),
+        (">= 1.0, ~> 1.2", "1.2.3", True),
+        (">= 1.0, ~> 1.2", "2.0", False),
+        ("~> 1.2.3, >= 1.2.5", "1.2.3", False),
+        ("~> 1.2.3, >= 1.2.5", "1.2.9", True),
+    ],
+)
+def test_gem_range_combined_requirements_contain_the_rubygems_matches(native, version, expected):
+    assert (RubygemsVersion(version) in GemVersionRange.from_native(native)) is expected
