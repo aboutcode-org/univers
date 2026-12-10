@@ -366,6 +366,7 @@ class Version(object):
         """
         self._unparsed = version
         parsed = current_list = []
+        stack = [parsed]
         buf = str(version.strip()).lower()
         start = 0
         is_digit = False
@@ -382,25 +383,37 @@ class Version(object):
                 else:
                     current_list.append(self._parse_buffer(buf[start:idx]))
                 start = idx + 1
-                current_list = self._new_list(current_list)
+                if current_list:
+                    current_list = self._new_list(current_list)
+                    stack.append(current_list)
             elif ch.isdigit():
                 if not is_digit and idx > start:
                     current_list.append(self._parse_buffer(buf[start:idx], True))
-                    current_list = self._new_list(current_list)
+                    if current_list:
+                        current_list = self._new_list(current_list)
+                        stack.append(current_list)
                     start = idx
                 is_digit = True
             else:
                 if is_digit and idx > start:
                     current_list.append(self._parse_buffer(buf[start:idx]))
-                    current_list = self._new_list(current_list)
+                    if current_list:
+                        current_list = self._new_list(current_list)
+                        stack.append(current_list)
                     start = idx
                 is_digit = False
         else:
             if len(buf) > start:
+                # 1.0.0.X1 < 1.0.0-X2: treat trailing .X as -X for string qualifiers
+                if not is_digit and current_list:
+                    current_list = self._new_list(current_list)
+                    stack.append(current_list)
                 current_list.append(self._parse_buffer(buf[start:]))
-        current_list = self._normalize(current_list)
 
-        self._parsed = list2tuple(self._normalize(parsed))
+        for l in reversed(stack):
+            self._normalize(l)
+
+        self._parsed = list2tuple(parsed)
 
     def __cmp__(self, other):
         if self is other:
@@ -455,13 +468,22 @@ class Version(object):
 
     def _list_compare(self, l, other):
         if other is None:
-            if len(l) == 0:
-                return 0
-            return self._compare(l[0], other)
+            for item in l:
+                result = self._compare(item, None)
+                if result != 0:
+                    return result
+            return 0
         if isinstance(other, int):
             return -1
         elif isinstance(other, str):
-            return 1
+            scalar_result = (
+                -self._compare(other, None) if len(l) == 0 else self._compare(l[0], other)
+            )
+            for item in l[1:]:
+                if scalar_result != 0:
+                    break
+                scalar_result = self._compare(item, None)
+            return scalar_result
         elif isinstance(other, (list, tuple)):
             for left, right in zip_longest(l, other):
                 if left is None:
@@ -486,17 +508,21 @@ class Version(object):
         :return: the sublist
         :rtype: list
         """
-        l = self._normalize(l)
         sublist = []
         l.append(sublist)
         return sublist
 
     def _normalize(self, l):
-        for item in l[::-1]:
-            if not item:
-                l.pop()
-            elif not isinstance(item, list):
-                break
+        for i in range(len(l) - 1, -1, -1):
+            last_item = l[i]
+            if not last_item:
+                if i == len(l) - 1 or isinstance(l[i + 1], str):
+                    l.pop(i)
+                elif isinstance(l[i + 1], list) and l[i + 1]:
+                    if isinstance(l[i + 1][0], str):
+                        l.pop(i)
+        if len(l) == 1 and isinstance(l[0], list):
+            l[:] = l[0]
         return l
 
     def _string_compare(self, s, other):
@@ -509,8 +535,10 @@ class Version(object):
         if other is None:
             return self._string_compare(s, "")
 
-        if isinstance(other, (int, list, tuple)):
+        if isinstance(other, int):
             return -1
+        elif isinstance(other, (list, tuple)):
+            return -self._list_compare(other, s)
         elif isinstance(other, str):
             s_value = self._string_value(s)
             other_value = self._string_value(other)
