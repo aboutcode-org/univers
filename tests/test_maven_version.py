@@ -183,7 +183,7 @@ class TestVersion(unittest.TestCase):
         test_pairs = (
             # weird versions
             (".1", (0, 1)),
-            ("-1", ((1,),)),
+            ("-1", (0, (1,))),
             # test some major.minor.tiny parsing
             ("1", (1,)),
             ("1.0", (1,)),
@@ -282,9 +282,8 @@ class TestVersion(unittest.TestCase):
     def test_version_numbers(self):
         version_numbers = (
             "2.0",
-            "2-1",
             "2.0.a",
-            "2.0.0.a",
+            "2-1",
             "2.0.2",
             "2.0.123",
             "2.1.0",
@@ -314,9 +313,8 @@ class TestVersion(unittest.TestCase):
         unicode_version_numbers = (
             # again, but with unicode input
             "2.0",
-            "2-1",
             "2.0.a",
-            "2.0.0.a",
+            "2-1",
             "2.0.2",
             "2.0.123",
             "2.1.0",
@@ -346,6 +344,14 @@ class TestVersion(unittest.TestCase):
     def test_compare(self):
         assert 1 < Version("1.0")
         assert VersionRange("1.0") == Version("1.0")
+
+    def test_maven_3_9_ordering_regressions(self):
+        self._assert_version_order("2.0.a", "2-1")
+        self._assert_version_order("1-0.alpha", "1")
+        self._assert_version_order("1-0.beta", "1")
+        self._assert_version_order("1.0.0.abc1", "1.0.0-abc2")
+        assert Version("2-abc") == Version("2.0.abc")
+        assert Version("2.0.0.a") == Version("2.0.a")
 
     def test_compare_errors(self):
         v = Version("1.0")
