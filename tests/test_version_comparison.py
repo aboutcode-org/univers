@@ -27,6 +27,7 @@ from univers import versions
         versions.OpensslVersion,
         versions.LegacyOpensslVersion,
         versions.AlpineLinuxVersion,
+        versions.BazelVersion,
     ],
 )
 def test_version_comparators_are_working(version_class):

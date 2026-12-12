@@ -9,6 +9,7 @@ import semantic_version
 from packaging import version as packaging_version
 
 from univers import arch
+from univers import bazel
 from univers import datetime
 from univers import debian
 from univers import gem
@@ -178,6 +179,21 @@ class IntdotVersion(Version):
     @classmethod
     def is_valid(cls, string):
         return intdot.IntdotVersion.is_valid(string)
+
+
+class BazelVersion(Version):
+    """
+    Bazel module (Bzlmod) version implementing relaxed SemVer.
+    See https://bazel.build/external/module#version_format
+    """
+
+    @classmethod
+    def build_value(cls, string):
+        return bazel.BazelVersion(string)
+
+    @classmethod
+    def is_valid(cls, string):
+        return bazel.BazelVersion.is_valid(string)
 
 
 class DatetimeVersion(Version):
@@ -760,6 +776,7 @@ AVAILABLE_VERSIONS = [
     LegacyOpensslVersion,
     AlpineLinuxVersion,
     IntdotVersion,
+    BazelVersion,
     DatetimeVersion,
     LexicographicVersion,
 ]
