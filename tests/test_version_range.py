@@ -14,6 +14,7 @@ from univers.version_constraint import VersionConstraint
 from univers.version_range import PURL_TYPE_BY_GITLAB_SCHEME
 from univers.version_range import RANGE_CLASS_BY_SCHEMES
 from univers.version_range import AlpineLinuxVersionRange
+from univers.version_range import BazelVersionRange
 from univers.version_range import DatetimeVersionRange
 from univers.version_range import IntdotVersionRange
 from univers.version_range import InvalidVersionRange
@@ -24,6 +25,7 @@ from univers.version_range import VersionRange
 from univers.version_range import build_range_from_snyk_advisory_string
 from univers.version_range import from_gitlab_native
 from univers.versions import AlpineLinuxVersion
+from univers.versions import BazelVersion
 from univers.versions import DatetimeVersion
 from univers.versions import IntdotVersion
 from univers.versions import LexicographicVersion
@@ -458,3 +460,17 @@ def test_version_range_lexicographic():
     assert LexicographicVersion(-123) in VersionRange.from_string("vers:lexicographic/<~")
     assert LexicographicVersion(None) in VersionRange.from_string("vers:lexicographic/*")
     assert LexicographicVersion("ABC") in VersionRange.from_string("vers:lexicographic/>abc|<=None")
+
+
+def test_version_range_bazel():
+    assert RANGE_CLASS_BY_SCHEMES["bazel"] is BazelVersionRange
+
+    bcr_range = VersionRange.from_string("vers:bazel/>=8.8.0|<8.8.0.bcr.2")
+    assert BazelVersion("8.8.0") in bcr_range
+    assert BazelVersion("8.8.0.bcr.1") in bcr_range
+    assert BazelVersion("8.8.0.bcr.2") not in bcr_range
+    assert BazelVersion("8.8.0-rc1") not in bcr_range
+
+    date_range = BazelVersionRange.from_string("vers:bazel/>=20210324.2|<20230125.0")
+    assert BazelVersion("20220623.0") in date_range
+    assert BazelVersion("20210324.1") not in date_range

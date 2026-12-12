@@ -7,6 +7,7 @@
 from univers.version_constraint import VersionConstraint
 from univers.versions import AlpineLinuxVersion
 from univers.versions import ArchLinuxVersion
+from univers.versions import BazelVersion
 from univers.versions import ComposerVersion
 from univers.versions import DatetimeVersion
 from univers.versions import DebianVersion
@@ -253,3 +254,52 @@ def test_lexicographic_version():
     assert LexicographicVersion("Abc") < LexicographicVersion(None)
     assert LexicographicVersion("123") < LexicographicVersion("bbc")
     assert LexicographicVersion("2.3.4") > LexicographicVersion("1.2.3")
+
+
+def test_bazel_version():
+    assert BazelVersion.is_valid("1.0.0")
+    assert BazelVersion.is_valid("20210324.2")
+    assert BazelVersion.is_valid("8.8.0.bcr.1")
+    assert BazelVersion.is_valid("1.0.0-alpha.1+build.42")
+    assert BazelVersion.is_valid("36.0")
+
+    assert not BazelVersion.is_valid("")
+    assert not BazelVersion.is_valid(".1")
+    assert not BazelVersion.is_valid("1.")
+    assert not BazelVersion.is_valid("1..2")
+    assert not BazelVersion.is_valid("1.0-")
+    assert not BazelVersion.is_valid("1.0+")
+    assert not BazelVersion.is_valid("1.0-a..b")
+    assert not BazelVersion.is_valid("1.0_alpha")
+
+    assert BazelVersion("1.0.0+build1") == BazelVersion("1.0.0+build2")
+    assert BazelVersion("1.0.0+build1") == BazelVersion("1.0.0")
+    assert hash(BazelVersion("1.0.0+build1")) == hash(BazelVersion("1.0.0"))
+    assert str(BazelVersion("1.0.0+build1")) == "1.0.0"
+
+    ordered = [
+        "1.0",
+        "1.0.0-alpha",
+        "1.0.0-alpha.1",
+        "1.0.0-alpha.beta",
+        "1.0.0-beta",
+        "1.0.0-beta.2",
+        "1.0.0-beta.11",
+        "1.0.0-rc.1",
+        "1.0.0",
+        "1.0.1",
+        "1.0.bcr",
+        "8.8.0",
+        "8.8.0.bcr.1",
+        "8.8.0.bcr.2",
+        "8.8.0.bcr.10",
+        "20210324.2",
+        "20220623.0",
+    ]
+    parsed = [BazelVersion(v) for v in ordered]
+    for earlier, later in zip(parsed, parsed[1:]):
+        assert earlier < later
+        assert later > earlier
+
+    assert BazelVersion("01.0") < BazelVersion("1.0")
+    assert BazelVersion("01.0") != BazelVersion("1.0")

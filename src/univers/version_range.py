@@ -973,6 +973,16 @@ class IntdotVersionRange(VersionRange):
     version_class = versions.IntdotVersion
 
 
+class BazelVersionRange(VersionRange):
+    """
+    Bazel module version range using Bazel's relaxed SemVer scheme.
+    https://bazel.build/external/module#version_format
+    """
+
+    scheme = "bazel"
+    version_class = versions.BazelVersion
+
+
 class DatetimeVersionRange(VersionRange):
     scheme = "datetime"
     version_class = versions.DatetimeVersion
@@ -1457,6 +1467,7 @@ RANGE_CLASS_BY_SCHEMES = {
     "all": AllVersionRange,
     "none": NoneVersionRange,
     "intdot": IntdotVersionRange,
+    "bazel": BazelVersionRange,
     "datetime": DatetimeVersionRange,
     "lexicographic": LexicographicVersionRange,
 }
