@@ -204,6 +204,44 @@ def test_composer_version():
     assert ComposerVersion("v0.1.1") <= ComposerVersion("v0.1.2")
 
 
+def test_composer_version_stability_ordering():
+    ordered = [
+        "2.0.0-dev",
+        "2.0.0-alpha-dev",
+        "2.0.0-alpha",
+        "2.0.0-alpha1-dev",
+        "2.0.0-alpha1",
+        "2.0.0-beta1",
+        "2.0.0-RC1",
+        "2.0.0",
+        "2.0.0-p1",
+        "2.0.0-p2",
+        "2.0.0-p10",
+    ]
+    parsed = [ComposerVersion(v) for v in ordered]
+    for earlier, later in zip(parsed, parsed[1:]):
+        assert earlier < later
+        assert later > earlier
+
+    assert ComposerVersion("2.0.0-alpha1") < ComposerVersion("2.0.0-RC1")
+    assert ComposerVersion("2.4.4") < ComposerVersion("2.4.4-p10")
+
+    equivalent_pairs = [
+        ("2.3.0-RC1", "2.3.0-rc1"),
+        ("2.0.0-a1", "2.0.0-alpha1"),
+        ("2.0.0-b2", "2.0.0-beta2"),
+        ("2.4.4-p10", "2.4.4-patch10"),
+        ("2.4.4-p10", "2.4.4-pl10"),
+        ("2.4.4-stable", "2.4.4"),
+    ]
+    for left, right in equivalent_pairs:
+        v_left = ComposerVersion(left)
+        v_right = ComposerVersion(right)
+        assert v_left == v_right
+        assert not (v_left != v_right)
+        assert hash(v_left) == hash(v_right)
+
+
 def test_golang_version():
     assert GolangVersion("1.2.3") == GolangVersion("1.2.3")
     assert GolangVersion("1.2.3") != GolangVersion("1.2.4")

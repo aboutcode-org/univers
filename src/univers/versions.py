@@ -4,6 +4,8 @@
 #
 # Visit https://aboutcode.org and https://github.com/aboutcode-org/univers for support and download.
 
+import re
+
 import attr
 import semantic_version
 from packaging import version as packaging_version
@@ -436,10 +438,93 @@ class AlpineLinuxVersion(GentooVersion):
         return is_valid_alpine_version(string) and gentoo.is_valid(string)
 
 
+COMPOSER_STABILITY_RANKS = {
+    "dev": 0,
+    "a": 1,
+    "alpha": 1,
+    "b": 2,
+    "beta": 2,
+    "rc": 3,
+    "stable": 4,
+    "p": 5,
+    "pl": 5,
+    "patch": 5,
+}
+_COMPOSER_STABLE_TOKEN = (0, 4, "")
+
+
+def _composer_prerelease_key(prerelease):
+    """
+    Return a comparison key tuple for Composer prerelease/stability tokens.
+
+    Composer (via composer/semver and PHP version_compare) orders stability
+    case-insensitively as:
+    dev < alpha (a) < beta (b) < RC (rc) < stable/bare < patch (p/pl).
+    """
+    if not prerelease:
+        return (_COMPOSER_STABLE_TOKEN,)
+
+    tokens = []
+    for part in prerelease:
+        for piece in re.findall(r"[a-zA-Z]+|\d+", part):
+            if piece.isdigit():
+                tokens.append((1, int(piece), ""))
+            else:
+                lower = piece.lower()
+                rank = COMPOSER_STABILITY_RANKS.get(lower)
+                if rank is not None:
+                    tokens.append((0, rank, ""))
+                else:
+                    tokens.append((0, -1, lower))
+
+    while tokens and tokens[-1] == _COMPOSER_STABLE_TOKEN:
+        tokens.pop()
+
+    tokens.append(_COMPOSER_STABLE_TOKEN)
+    return tuple(tokens)
+
+
+class ComposerSemanticVersion(EnhancedSemanticVersion):
+    """
+    Semantic version wrapper implementing Composer's stability ordering.
+    """
+
+    @property
+    def precedence_key(self):
+        return (
+            self.major,
+            self.minor,
+            self.patch,
+            _composer_prerelease_key(self.prerelease),
+            self.build or (),
+        )
+
+    def __eq__(self, other):
+        if not isinstance(other, self.__class__):
+            return NotImplemented
+        return self.precedence_key == other.precedence_key
+
+    def __ne__(self, other):
+        if not isinstance(other, self.__class__):
+            return NotImplemented
+        return self.precedence_key != other.precedence_key
+
+    def __hash__(self):
+        return hash(self.precedence_key)
+
+
 class ComposerVersion(SemverVersion):
     @classmethod
     def build_value(cls, string):
-        return super().build_value(string.lstrip("vV"))
+        semver = super().build_value(string.lstrip("vV"))
+        return ComposerSemanticVersion(
+            major=semver.major,
+            minor=semver.minor,
+            patch=semver.patch,
+            prerelease=semver.prerelease,
+            build=semver.build,
+            partial=semver.partial,
+        )
 
 
 class GolangVersion(SemverVersion):

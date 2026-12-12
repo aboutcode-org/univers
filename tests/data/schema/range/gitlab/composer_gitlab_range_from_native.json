@@ -5537,7 +5537,7 @@
       "native_range": "<2.8.1||>=3.0.0a1,<3.0.0RC4",
       "scheme": "composer"
     },
-    "expected_output": "vers:composer/<2.8.1|<3.0.0-RC4|>=3.0.0-a1"
+    "expected_output": "vers:composer/<2.8.1|>=3.0.0-a1|<3.0.0-RC4"
   },
   {
     "description": "Construct VERS range from GitLab native composer range.",

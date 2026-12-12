@@ -24,6 +24,7 @@ from univers.version_range import VersionRange
 from univers.version_range import build_range_from_snyk_advisory_string
 from univers.version_range import from_gitlab_native
 from univers.versions import AlpineLinuxVersion
+from univers.versions import ComposerVersion
 from univers.versions import DatetimeVersion
 from univers.versions import IntdotVersion
 from univers.versions import LexicographicVersion
@@ -458,3 +459,17 @@ def test_version_range_lexicographic():
     assert LexicographicVersion(-123) in VersionRange.from_string("vers:lexicographic/<~")
     assert LexicographicVersion(None) in VersionRange.from_string("vers:lexicographic/*")
     assert LexicographicVersion("ABC") in VersionRange.from_string("vers:lexicographic/>abc|<=None")
+
+
+def test_version_range_composer_stability():
+    rc_range = VersionRange.from_string("vers:composer/>=2.3.0-rc1|<2.7.0")
+    assert ComposerVersion("2.3.0-RC1") in rc_range
+    assert ComposerVersion("2.3.0-rc1") in rc_range
+    assert ComposerVersion("2.3.0-alpha1") not in rc_range
+
+    patch_range = VersionRange.from_string("vers:composer/<2.4.4-p10")
+    assert ComposerVersion("2.4.4") in patch_range
+    assert ComposerVersion("2.4.4-p2") in patch_range
+    assert ComposerVersion("2.4.4-p10") not in patch_range
+
+    assert ComposerVersion("2.0.0-alpha1") in VersionRange.from_string("vers:composer/<2.0.0-RC1")
