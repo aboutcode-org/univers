@@ -4,6 +4,9 @@
 #
 # Visit https://aboutcode.org and https://github.com/aboutcode-org/univers for support and download.
 
+import re
+import string
+
 import attr
 import semantic_version
 from packaging import version as packaging_version
@@ -159,6 +162,8 @@ class LexicographicVersion(Version):
     @classmethod
     def normalize(cls, string):
         return remove_spaces(str(string))
+
+    __hash__ = Version.__hash__
 
     def __lt__(self, other):
         return self.value.encode("utf-8") < other.value.encode("utf-8")
@@ -334,6 +339,14 @@ class ArchLinuxVersion(Version):
             return NotImplemented
         return arch.vercmp(self.value, other.value) == 0
 
+    def __hash__(self):
+        # Hash only what vercmp() always compares: it skips the release when one
+        # side has none, and compares separators by length.
+        epoch, _, version = self.value.rpartition(":")
+        parts = re.findall(r"\d+|[^\W\d_]+|[\W_]+", version.rsplit("-", 1)[0])
+        key = [int(p) if p.isdigit() else p if p.isalpha() else len(p) for p in parts]
+        return hash((int(epoch or 0), *key))
+
     def __lt__(self, other):
         if not isinstance(other, self.__class__):
             return NotImplemented
@@ -418,6 +431,12 @@ class GentooVersion(Version):
         if not isinstance(other, self.__class__):
             return NotImplemented
         return gentoo.vercmp(self.value, other.value) == 0
+
+    def __hash__(self):
+        # Hash only the dotted part, trimmed the way gentoo.vercmp() trims it;
+        # revisions and suffixes can differ in spelling between equal versions.
+        dotted = re.split(r"[_-]", self.value)[0].rstrip(string.ascii_letters)
+        return hash(tuple(c.rstrip("0") if c.startswith("0") else c for c in dotted.split(".")))
 
     def __lt__(self, other):
         if not isinstance(other, self.__class__):
@@ -623,6 +642,9 @@ class OpensslVersion(Version):
         if not isinstance(other.value, self.value.__class__):
             return NotImplemented
         return self.value.__eq__(other.value)
+
+    def __hash__(self):
+        return hash(self.value)
 
     def __lt__(self, other):
         if not isinstance(other, self.__class__):
