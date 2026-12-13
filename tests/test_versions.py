@@ -221,7 +221,9 @@ def test_composer_version_stability_ordering():
     parsed = [ComposerVersion(v) for v in ordered]
     for earlier, later in zip(parsed, parsed[1:]):
         assert earlier < later
+        assert earlier <= later
         assert later > earlier
+        assert later >= earlier
 
     assert ComposerVersion("2.0.0-alpha1") < ComposerVersion("2.0.0-RC1")
     assert ComposerVersion("2.4.4") < ComposerVersion("2.4.4-p10")
@@ -238,6 +240,8 @@ def test_composer_version_stability_ordering():
         v_left = ComposerVersion(left)
         v_right = ComposerVersion(right)
         assert v_left == v_right
+        assert v_left <= v_right
+        assert v_left >= v_right
         assert not (v_left != v_right)
         assert hash(v_left) == hash(v_right)
 
