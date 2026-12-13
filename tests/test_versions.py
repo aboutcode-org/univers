@@ -4,6 +4,7 @@
 #
 # Visit https://aboutcode.org and https://github.com/aboutcode-org/univers for support and download.
 
+import pytest
 from univers.version_constraint import VersionConstraint
 from univers.versions import AlpineLinuxVersion
 from univers.versions import ArchLinuxVersion
@@ -18,6 +19,7 @@ from univers.versions import LexicographicVersion
 from univers.versions import MavenVersion
 from univers.versions import NginxVersion
 from univers.versions import NugetVersion
+from univers.versions import OpensslVersion
 from univers.versions import PypiVersion
 from univers.versions import RpmVersion
 from univers.versions import RubygemsVersion
@@ -253,3 +255,21 @@ def test_lexicographic_version():
     assert LexicographicVersion("Abc") < LexicographicVersion(None)
     assert LexicographicVersion("123") < LexicographicVersion("bbc")
     assert LexicographicVersion("2.3.4") > LexicographicVersion("1.2.3")
+
+
+@pytest.mark.parametrize(
+    "version_class, first, second",
+    [
+        (LexicographicVersion, "abc", "abc"),
+        (OpensslVersion, "1.1.1k", "1.1.1k"),
+        (OpensslVersion, "3.0.2", "3.0.2"),
+        (ArchLinuxVersion, "1.0", "0:1.0-1"),
+        (ArchLinuxVersion, "1.01", "1_1"),
+        (GentooVersion, "1.0", "1.00-r0"),
+        (GentooVersion, "1.010a", "1.01a"),
+        (AlpineLinuxVersion, "1.0_alpha", "1.0_alpha0"),
+    ],
+)
+def test_equal_versions_have_equal_hashes(version_class, first, second):
+    assert version_class(first) == version_class(second)
+    assert hash(version_class(first)) == hash(version_class(second))
