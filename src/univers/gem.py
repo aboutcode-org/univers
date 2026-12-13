@@ -699,8 +699,8 @@ def get_tilde_constraints(constraint):
         raise ValueError(f"Invalid tilde GemConstraint: {constraint!r}")
     version = constraint.version
     assert isinstance(version, GemVersion)
-    lower_bound = version.release()
-    upper_bound = lower_bound.bump()
+    lower_bound = version
+    upper_bound = version.release().bump()
 
     return (
         GemConstraint(op=">=", version=lower_bound),

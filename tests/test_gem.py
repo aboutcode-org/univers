@@ -40,3 +40,16 @@ def test_gem_requirement_fails1():
 
 def test_gem_requirement_fails2():
     assert GemRequirement("~> 3").satisfied_by("4.1.0.pre") is False
+
+
+def test_gem_tilde_prerelease_lower_bound():
+    from univers.version_range import GemVersionRange
+    from univers.versions import RubygemsVersion
+
+    req = GemRequirement("~> 1.0.0.rc.1")
+    assert req.satisfied_by("1.0.0.rc.1") is True
+    assert req.simplify() == GemRequirement(">= 1.0.0.rc.1", "< 1.1")
+
+    rng = GemVersionRange.from_native("~> 1.0.0.rc.1")
+    assert str(rng) == "vers:gem/>=1.0.0.rc.1|<1.1"
+    assert RubygemsVersion("1.0.0.rc.1") in rng
