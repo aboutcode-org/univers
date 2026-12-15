@@ -245,6 +245,23 @@ def test_datetime_version():
     assert not DatetimeVersion.is_valid("10-10-2023T19:30:00+01:00")
 
 
+def test_datetime_version_hash_uses_the_instant():
+    utc = DatetimeVersion("2023-10-28T18:30:00Z")
+    offset = DatetimeVersion("2023-10-28T19:30:00+01:00")
+    assert utc == offset
+    assert {utc: "release"}[offset] == "release"
+    assert len({utc, offset}) == 1
+
+
+def test_intdot_version_hash_uses_equality():
+    first = IntdotVersion("1.2.3.4-pre")
+    same = IntdotVersion("1.2.3.4-pre")
+    other = IntdotVersion("1.2.3.4")
+    assert first == same
+    assert {first: "release"}[same] == "release"
+    assert len({first, same, other}) == 2
+
+
 def test_lexicographic_version():
     assert LexicographicVersion("abc") == LexicographicVersion("abc")
     assert LexicographicVersion(" abc") == LexicographicVersion("abc")

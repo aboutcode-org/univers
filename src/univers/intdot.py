@@ -24,6 +24,9 @@ class IntdotVersion:
     def __eq__(self, other):
         return self.original == other.original
 
+    def __hash__(self):
+        return hash(self.original)
+
     def __lt__(self, other):
         return self.__cmp__(other) < 0
 
