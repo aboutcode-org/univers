@@ -234,6 +234,24 @@ def test_intdot_version():
     assert IntdotVersion("1.2.3.4.6-pre") <= IntdotVersion("2.2.3.4.5-10")
 
 
+def test_datetime_version_rejects_invalid_calendar_and_clock_values():
+    assert not DatetimeVersion.is_valid("2023-02-29T12:00:00Z")
+    assert not DatetimeVersion.is_valid("2024-02-29T24:00:00Z")
+    assert not DatetimeVersion.is_valid("2024-02-29T23:60:00Z")
+    assert not DatetimeVersion.is_valid("2024-02-29T23:59:61Z")
+
+
+def test_datetime_version_rejects_invalid_offsets():
+    assert not DatetimeVersion.is_valid("2024-02-29T12:00:00+01:60")
+    assert not DatetimeVersion.is_valid("2024-02-29T12:00:00-00:90")
+    assert not DatetimeVersion.is_valid("2024-02-29T12:00:00+24:00")
+
+
+def test_datetime_version_accepts_leap_days_and_fractional_offsets():
+    assert DatetimeVersion.is_valid("2024-02-29T12:00:00.123+05:45")
+    assert DatetimeVersion.is_valid("2016-12-31T23:59:60Z")
+
+
 def test_datetime_version():
     assert DatetimeVersion("2023-10-28T18:30:00Z") == DatetimeVersion("2023-10-28T18:30:00Z")
     assert DatetimeVersion("2023-01-11T10:10:10Z") > DatetimeVersion("2023-01-10T10:10:10Z")
