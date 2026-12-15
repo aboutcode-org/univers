@@ -556,6 +556,26 @@ def contains_version(version, constraints):
         elif cur_comp in ("<", "<=") and nxt_comp in (">", ">="):
             pass
 
+        # Consecutive lower-bound constraints (e.g., >=1.2.3|>1.2.4) can appear
+        # in ranges built from strings; match if greater than (or equal to for >=)
+        # the current lower bound, otherwise let the next constraint be checked.
+        elif cur_comp in (">", ">=") and nxt_comp in (">", ">="):
+            if version > cur_constraint.version or (
+                cur_comp == ">=" and version == cur_constraint.version
+            ):
+                return True
+
+        # Consecutive upper-bound constraints (e.g., <1.2.3|<1.2.4) can also appear;
+        # match if less than (or equal to for <=) the current upper bound, otherwise
+        # let the next constraint be checked.
+        elif cur_comp in ("<", "<=") and nxt_comp in ("<", "<="):
+            if first_iteration:
+                first_iteration = False
+            if version < cur_constraint.version or (
+                cur_comp == "<=" and version == cur_constraint.version
+            ):
+                return True
+
         else:
             # this should never happen as the constraints must be valid going in
             raise InvalidConstraintsError(
