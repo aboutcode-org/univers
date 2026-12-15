@@ -458,3 +458,9 @@ def test_version_range_lexicographic():
     assert LexicographicVersion(-123) in VersionRange.from_string("vers:lexicographic/<~")
     assert LexicographicVersion(None) in VersionRange.from_string("vers:lexicographic/*")
     assert LexicographicVersion("ABC") in VersionRange.from_string("vers:lexicographic/>abc|<=None")
+
+
+def test_version_range_from_string_consecutive_lower_bounds():
+    rng = VersionRange.from_string("vers:npm/>=1.2.3|>1.2.4")
+    assert SemverVersion("1.2.5") in rng
+    assert SemverVersion("1.2.0") not in rng
