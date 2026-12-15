@@ -25,7 +25,7 @@ class DatetimeVersion:
 
     def __init__(self, version):
         version = str(version).strip()
-        if not self.is_valid(version):
+        if not self.VERSION_PATTERN.fullmatch(version):
             raise InvalidVersionError(version)
 
         # save the original
@@ -69,6 +69,8 @@ class DatetimeVersion:
         sign = 1 if tz_text[0] == "+" else -1
         tzh = int(tz_text[1:3])
         tzm = int(tz_text[4:6])
+        if tzh > 23 or tzm > 59:
+            raise InvalidVersionError(self.original)
         offset = sign * (tzh * 3600 + tzm * 60)
         tzinfo = timezone(timedelta(seconds=offset))
 
@@ -107,7 +109,13 @@ class DatetimeVersion:
 
     @classmethod
     def is_valid(cls, string):
-        return bool(cls.VERSION_PATTERN.fullmatch(string))
+        if not isinstance(string, str) or not cls.VERSION_PATTERN.fullmatch(string):
+            return False
+        try:
+            cls(string)
+        except (ValueError, OverflowError):
+            return False
+        return True
 
 
 class InvalidVersionError(ValueError):
