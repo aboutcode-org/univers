@@ -93,6 +93,9 @@ class DatetimeVersion:
     def __eq__(self, other):
         return self.parsed_stamp == other.parsed_stamp
 
+    def __hash__(self):
+        return hash(self.parsed_stamp)
+
     def __lt__(self, other):
         return self.parsed_stamp < other.parsed_stamp
 
