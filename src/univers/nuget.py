@@ -176,12 +176,7 @@ class Version:
         return self._base_semver < other._base_semver
 
     def __hash__(self):
-        return hash(
-            (
-                self._base_semver.to_tuple(),
-                self._revision,
-            )
-        )
+        return hash((self.major, self.minor, self.patch, self.prerelease, self.revision))
 
     @classmethod
     def from_string(cls, str_version):
