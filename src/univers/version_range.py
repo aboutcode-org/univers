@@ -545,9 +545,11 @@ def split_req(string, comparators, default=None, strip=""):
     """
     constraint_string = remove_spaces(string).strip(strip)
 
-    for native_comparator, vers_comparator in comparators.items():
+    for native_comparator, vers_comparator in sorted(
+        comparators.items(), key=lambda item: len(item[0]), reverse=True
+    ):
         if constraint_string.startswith(native_comparator):
-            version = constraint_string.lstrip(native_comparator)
+            version = constraint_string[len(native_comparator) :]
             return vers_comparator, version
 
     if default:
@@ -897,6 +899,8 @@ class RpmVersionRange(VersionRange):
         >>> assert str(vr) == ">2.23", str(vr)
         >>> vr = RpmVersionRange.build_constraint_from_string("<= 2.24")
         >>> assert str(vr) == "<=2.24", str(vr)
+        >>> vr = RpmVersionRange.build_constraint_from_string("<> 2.3")
+        >>> assert str(vr) == "!=2.3", str(vr)
         """
         comparator, version = split_req(
             string=string,
