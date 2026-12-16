@@ -57,6 +57,12 @@ class RpmVersion(NamedTuple):
     def __ge__(self, other):
         return compare_rpm_versions(self, other) >= 0
 
+    def __hash__(self):
+        # Versions that compare equal must hash the same, so hash the parts
+        # that rpmvercmp actually compares instead of the raw strings.
+        # For instance "1.2" and "01.2" or "1_2" are equal for rpm.
+        return hash((self.epoch, vercmp_key(self.version), vercmp_key(self.release)))
+
 
 def from_evr(s):
     """
@@ -238,3 +244,22 @@ class Vercmp:
 
 def vercmp(first, second):
     return Vercmp.compare(first, second)
+
+
+R_VERCMP_TOKEN = re.compile(rb"[~^]|[0-9]+|[a-zA-Z]+")
+
+
+def vercmp_key(string):
+    """
+    Return a tuple of the segments that ``vercmp`` compares in ``string``.
+    Two strings for which ``vercmp`` returns 0 have the same key: separators
+    are ignored, numeric segments lose their leading zeros and only ASCII is
+    kept, as in ``vercmp``.
+
+    >>> assert vercmp_key("01.2") == vercmp_key("1.2") == vercmp_key("1_2")
+    >>> assert vercmp_key("1.0~rc1") != vercmp_key("1.0rc1")
+    """
+    string = string.encode("ascii", "ignore")
+    return tuple(
+        int(token) if token.isdigit() else token for token in R_VERCMP_TOKEN.findall(string)
+    )
