@@ -167,6 +167,19 @@ def test_rpm_version():
     assert RpmVersion("1.2.3-1") <= RpmVersion("1.2.3-1")
 
 
+def test_rpm_version_hash_matches_equality():
+    # rpm ignores leading zeros and separators, so these versions are equal
+    # and must hash the same to work as set members and dict keys.
+    equal_versions = ["1.2-1", "01.2-1", "1_2-1", "1.02-01", "0:1.2-1"]
+    versions = [RpmVersion(v) for v in equal_versions]
+    assert all(version == versions[0] for version in versions)
+    assert len({hash(version) for version in versions}) == 1
+    assert len(set(versions)) == 1
+    assert {RpmVersion("1.2-1"): "found"}.get(RpmVersion("01.2-1")) == "found"
+
+    assert len({RpmVersion("1.2"), RpmVersion("1.2~rc1"), RpmVersion("1:1.2")}) == 3
+
+
 def test_gentoo_version():
     assert GentooVersion("1.2.3") == GentooVersion("1.2.3")
     assert GentooVersion("1.2.3") != GentooVersion("1.2.4")
