@@ -15,6 +15,7 @@ from univers.version_range import PURL_TYPE_BY_GITLAB_SCHEME
 from univers.version_range import RANGE_CLASS_BY_SCHEMES
 from univers.version_range import AlpineLinuxVersionRange
 from univers.version_range import DatetimeVersionRange
+from univers.version_range import GemVersionRange
 from univers.version_range import IntdotVersionRange
 from univers.version_range import InvalidVersionRange
 from univers.version_range import MattermostVersionRange
@@ -29,6 +30,7 @@ from univers.versions import IntdotVersion
 from univers.versions import LexicographicVersion
 from univers.versions import OpensslVersion
 from univers.versions import PypiVersion
+from univers.versions import RubygemsVersion
 from univers.versions import SemverVersion
 from univers.versions import Version
 
@@ -458,3 +460,14 @@ def test_version_range_lexicographic():
     assert LexicographicVersion(-123) in VersionRange.from_string("vers:lexicographic/<~")
     assert LexicographicVersion(None) in VersionRange.from_string("vers:lexicographic/*")
     assert LexicographicVersion("ABC") in VersionRange.from_string("vers:lexicographic/>abc|<=None")
+
+
+def test_gem_version_range_merged_alternatives_containment():
+    overlapping = GemVersionRange.from_native("<2.0||>=1.0 <3.0")
+    assert RubygemsVersion("0.5") in overlapping
+    assert RubygemsVersion("2.5") in overlapping
+    assert RubygemsVersion("4") not in overlapping
+
+    duplicated = GemVersionRange.from_native("<3.0||<3.0")
+    assert RubygemsVersion("2.5") in duplicated
+    assert RubygemsVersion("4") not in duplicated

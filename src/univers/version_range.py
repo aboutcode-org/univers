@@ -498,7 +498,7 @@ class GemVersionRange(VersionRange):
         more than three segments and the operators are also different.
         """
 
-        constraints = []
+        alternatives = []
         requirement_pattern = re.compile(gem.GemRequirement.PATTERN_RAW)
 
         # GitLab gem ranges use "||" between alternative ranges and spaces
@@ -520,13 +520,180 @@ class GemVersionRange(VersionRange):
                 raise gem.InvalidRequirementError(f"Illformed requirement {string!r}")
 
             gr = gem.GemRequirement(*requirements).simplify()
+            constraints = []
             for gc in gr.constraints:
                 version = cls.version_class(str(gc.version))
                 op = cls.vers_by_native_comparators[gc.op]
                 vc = VersionConstraint(comparator=op, version=version)
                 constraints.append(vc)
+            alternatives.append(constraints)
 
+        if len(alternatives) == 1:
+            return cls(constraints=alternatives[0])
+
+        # Alternatives are a union: overlapping or adjacent alternatives must
+        # be merged, otherwise the concatenated constraints are not a valid
+        # vers constraint sequence (e.g. "<2.0||>=1.0 <3.0" is "<3.0").
+        intervals = []
+        for constraints in alternatives:
+            interval = cls._interval_from_constraints(constraints)
+            if interval is not None:
+                intervals.append(interval)
+        if not intervals:
+            raise gem.InvalidRequirementError(f"Illformed requirement {string!r}")
+
+        constraints = cls._constraints_from_intervals(cls._merge_intervals(intervals))
         return cls(constraints=constraints)
+
+    @staticmethod
+    def _interval_from_constraints(constraints):
+        """
+        Return an interval for a conjunction of ``constraints`` or None if
+        the conjunction is empty. An interval is a list of
+        [low, low_inclusive, high, high_inclusive, excluded_versions]
+        where a None bound is unbounded.
+        """
+        low = high = None
+        low_inclusive = high_inclusive = True
+        excluded = set()
+
+        def tighten_low(version, inclusive):
+            nonlocal low, low_inclusive
+            if low is None or version > low:
+                low, low_inclusive = version, inclusive
+            elif version == low:
+                low_inclusive = low_inclusive and inclusive
+
+        def tighten_high(version, inclusive):
+            nonlocal high, high_inclusive
+            if high is None or version < high:
+                high, high_inclusive = version, inclusive
+            elif version == high:
+                high_inclusive = high_inclusive and inclusive
+
+        for constraint in constraints:
+            version = constraint.version
+            if constraint.comparator == "!=":
+                excluded.add(version)
+            elif constraint.comparator == "=":
+                tighten_low(version, True)
+                tighten_high(version, True)
+            elif constraint.comparator in (">", ">="):
+                tighten_low(version, constraint.comparator == ">=")
+            elif constraint.comparator in ("<", "<="):
+                tighten_high(version, constraint.comparator == "<=")
+
+        return GemVersionRange._normalize_interval(
+            [low, low_inclusive, high, high_inclusive, excluded]
+        )
+
+    @staticmethod
+    def _normalize_interval(interval):
+        """Return a normalized ``interval`` or None if it is empty."""
+        low, low_inclusive, high, high_inclusive, excluded = interval
+        if low is not None and high is not None:
+            if low > high:
+                return None
+            if low == high and not (low_inclusive and high_inclusive):
+                return None
+            if low == high and low in excluded:
+                return None
+
+        normalized_excluded = set()
+        for version in excluded:
+            if low is not None and version == low:
+                # ">=1.0 !=1.0" is ">1.0"; ">1.0 !=1.0" is just ">1.0".
+                low_inclusive = False
+            elif high is not None and version == high:
+                high_inclusive = False
+            elif (low is None or version > low) and (high is None or version < high):
+                normalized_excluded.add(version)
+            # Exclusions outside the interval are redundant.
+
+        if low is not None and high is not None and low == high:
+            if not (low_inclusive and high_inclusive):
+                return None
+            normalized_excluded = set()
+
+        return [low, low_inclusive, high, high_inclusive, normalized_excluded]
+
+    @staticmethod
+    def _interval_contains(interval, version):
+        low, low_inclusive, high, high_inclusive, excluded = interval
+        if version in excluded:
+            return False
+        if low is not None and (version < low or (version == low and not low_inclusive)):
+            return False
+        if high is not None and (version > high or (version == high and not high_inclusive)):
+            return False
+        return True
+
+    @classmethod
+    def _merge_intervals(cls, intervals):
+        """Return the union of ``intervals`` as merged, disjoint intervals."""
+        intervals = sorted(
+            intervals, key=lambda interval: (interval[0] is not None, interval[0], not interval[1])
+        )
+        merged = [intervals[0]]
+        for interval in intervals[1:]:
+            current = merged[-1]
+            # Merge overlapping and adjacent intervals. Adjacent intervals
+            # such as "<2.0" and ">2.0" merge with 2.0 as an exclusion.
+            if current[2] is None or interval[0] is None or interval[0] <= current[2]:
+                excluded = {
+                    version
+                    for version in current[4]
+                    if not cls._interval_contains(interval, version)
+                } | {
+                    version
+                    for version in interval[4]
+                    if not cls._interval_contains(current, version)
+                }
+                if (
+                    current[2] is not None
+                    and current[2] == interval[0]
+                    and not current[3]
+                    and not interval[1]
+                ):
+                    excluded.add(current[2])
+
+                if current[2] is None or interval[2] is None:
+                    high, high_inclusive = None, True
+                elif interval[2] > current[2]:
+                    high, high_inclusive = interval[2], interval[3]
+                elif interval[2] == current[2]:
+                    high, high_inclusive = current[2], current[3] or interval[3]
+                else:
+                    high, high_inclusive = current[2], current[3]
+
+                merged[-1] = cls._normalize_interval(
+                    [current[0], current[1], high, high_inclusive, excluded]
+                )
+            else:
+                merged.append(interval)
+        return [interval for interval in merged if interval is not None]
+
+    @classmethod
+    def _constraints_from_intervals(cls, intervals):
+        """Return vers constraints for merged, disjoint ``intervals``."""
+        constraints = []
+        for low, low_inclusive, high, high_inclusive, excluded in intervals:
+            if low is None and high is None and not excluded:
+                constraints.append(
+                    VersionConstraint(comparator="*", version_class=cls.version_class)
+                )
+            elif low is not None and low == high:
+                constraints.append(VersionConstraint(comparator="=", version=low))
+            else:
+                if low is not None:
+                    comparator = ">=" if low_inclusive else ">"
+                    constraints.append(VersionConstraint(comparator=comparator, version=low))
+                for version in sorted(excluded):
+                    constraints.append(VersionConstraint(comparator="!=", version=version))
+                if high is not None:
+                    comparator = "<=" if high_inclusive else "<"
+                    constraints.append(VersionConstraint(comparator=comparator, version=high))
+        return constraints
 
 
 def split_req(string, comparators, default=None, strip=""):
