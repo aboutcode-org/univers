@@ -8,5 +8,95 @@
       "scheme": "gem"
     },
     "expected_output": "vers:gem/>=2.0.8|<2.1"
+  },
+  {
+    "description": "Construct VERS range from GitLab native RubyGem range.",
+    "test_group": "advanced",
+    "test_type": "from_native",
+    "input": {
+      "native_range": ">=3.0.0 <4.2.11.1||>=5.0.0 <5.0.7.2||>=5.1.0 <5.1.6.2||>=5.2.0 <5.2.2.1",
+      "scheme": "gem"
+    },
+    "expected_output": "vers:gem/>=3.0.0|<4.2.11.1|>=5.0.0|<5.0.7.2|>=5.1.0|<5.1.6.2|>=5.2.0|<5.2.2.1"
+  },
+  {
+    "description": "Construct VERS range from spaced GitLab native RubyGem range.",
+    "test_group": "advanced",
+    "test_type": "from_native",
+    "input": {
+      "native_range": "<3.4.1 || >=4.3.0 <4.3.1",
+      "scheme": "gem"
+    },
+    "expected_output": "vers:gem/<3.4.1|>=4.3.0|<4.3.1"
+  },
+  {
+    "description": "Construct VERS range from GitLab native RubyGem range where overlapping alternatives are merged.",
+    "test_group": "advanced",
+    "test_type": "from_native",
+    "input": {
+      "native_range": "<2.0||>=1.0 <3.0",
+      "scheme": "gem"
+    },
+    "expected_output": "vers:gem/<3.0"
+  },
+  {
+    "description": "Construct VERS range from GitLab native RubyGem range where duplicated alternatives are merged.",
+    "test_group": "advanced",
+    "test_type": "from_native",
+    "input": {
+      "native_range": "<3.0||<3.0",
+      "scheme": "gem"
+    },
+    "expected_output": "vers:gem/<3.0"
+  },
+  {
+    "description": "Construct VERS range from GitLab native RubyGem range where partially overlapping alternatives are merged.",
+    "test_group": "advanced",
+    "test_type": "from_native",
+    "input": {
+      "native_range": ">=1.0 <3.0||>=2.0 <4.0",
+      "scheme": "gem"
+    },
+    "expected_output": "vers:gem/>=1.0|<4.0"
+  },
+  {
+    "description": "Construct VERS range from GitLab native RubyGem range where contained alternatives are merged.",
+    "test_group": "advanced",
+    "test_type": "from_native",
+    "input": {
+      "native_range": ">=1.0 <4.0||>=2.0 <3.0",
+      "scheme": "gem"
+    },
+    "expected_output": "vers:gem/>=1.0|<4.0"
+  },
+  {
+    "description": "Construct VERS range from GitLab native RubyGem range where non-overlapping alternatives are kept.",
+    "test_group": "advanced",
+    "test_type": "from_native",
+    "input": {
+      "native_range": "<1.0||>=2.0 <3.0",
+      "scheme": "gem"
+    },
+    "expected_output": "vers:gem/<1.0|>=2.0|<3.0"
+  },
+  {
+    "description": "Construct VERS range from GitLab native RubyGem range where adjacent alternatives covering all versions are merged.",
+    "test_group": "advanced",
+    "test_type": "from_native",
+    "input": {
+      "native_range": "<2.0||>=2.0",
+      "scheme": "gem"
+    },
+    "expected_output": "vers:gem/*"
+  },
+  {
+    "description": "Construct VERS range from GitLab native RubyGem range where adjacent alternatives with a gap are merged with an exclusion.",
+    "test_group": "advanced",
+    "test_type": "from_native",
+    "input": {
+      "native_range": "<2.0||>2.0",
+      "scheme": "gem"
+    },
+    "expected_output": "vers:gem/!=2.0"
   }
 ]
