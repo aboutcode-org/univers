@@ -31,6 +31,12 @@ class InvalidVersionRange(Exception):
     """
 
 
+def validate_native_string(string):
+    if string is None:
+        raise InvalidVersionRange("A native version range string is required, got None")
+    return string
+
+
 INVERTED_COMPARATORS = {
     ">=": "<",
     "<=": ">",
@@ -355,6 +361,7 @@ class NpmVersionRange(VersionRange):
         """
         Return a VersionRange built from an npm "node-semver" range ``string``.
         """
+        validate_native_string(string)
         # FIXME: code is entirely duplicated with the GemVersionRange
 
         # an NpmSpec handles parsing of both the semver versions and node-semver
@@ -450,6 +457,7 @@ class ConanVersionRange(VersionRange):
         """
         Return a VersionRange built from a conan range ``string``.
         """
+        validate_native_string(string)
         condition_sets = conan_version_range(string).condition_sets
         constraints = []
         for conditions in condition_sets:
@@ -497,6 +505,7 @@ class GemVersionRange(VersionRange):
         more than three segments and the operators are also different.
         """
 
+        validate_native_string(string)
         gr = gem.GemRequirement.from_string(string).simplify()
 
         constraints = []
@@ -640,6 +649,7 @@ class DebianVersionRange(VersionRange):
         >>> vr = DebianVersionRange.from_native("(= 3.5.6)")
         >>> assert str(vr) == "vers:deb/3.5.6"
         """
+        validate_native_string(string)
         return cls(constraints=[cls.build_constraint_from_string(string)])
 
     @classmethod
@@ -723,6 +733,7 @@ class PypiVersionRange(VersionRange):
         Return a VersionRange built from a PyPI PEP440 version specifiers ``string``.
         Raise a univers.versions.InvalidVersion
         """
+        validate_native_string(string)
         # TODO: environment markers are not yet supported
         # TODO: handle  .* version, ~= and === operators
 
@@ -788,6 +799,7 @@ class MavenVersionRange(VersionRange):
         Return a VersionRange built from a Maven version specifier ``string``.
         """
 
+        validate_native_string(string)
         string = "".join(string.split(" "))
 
         restrictions = maven.VersionRange(string).restrictions
@@ -917,6 +929,7 @@ class RpmVersionRange(VersionRange):
         >>> vr = RpmVersionRange.from_native("= 3.5.6")
         >>> assert str(vr) == "vers:rpm/3.5.6", str(vr)
         """
+        validate_native_string(string)
         return cls(constraints=[cls.build_constraint_from_string(string)])
 
     @classmethod
@@ -1115,6 +1128,7 @@ class NginxVersionRange(VersionRange):
         ... except ValueError:
         ...     pass
         """
+        validate_native_string(string)
         cleaned = remove_spaces(string).lower()
         if cleaned == "all":
             return cls(
@@ -1182,6 +1196,7 @@ class OpensslVersionRange(VersionRange):
 
     @classmethod
     def from_native(cls, string):
+        validate_native_string(string)
         cleaned = remove_spaces(string).lower()
         constraints = []
         for version in cleaned.split(","):
