@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from tests import SchemaDrivenVersTest
+from univers import version_range
 from univers.version_constraint import VersionConstraint
 from univers.version_range import PURL_TYPE_BY_GITLAB_SCHEME
 from univers.version_range import RANGE_CLASS_BY_SCHEMES
@@ -458,3 +459,23 @@ def test_version_range_lexicographic():
     assert LexicographicVersion(-123) in VersionRange.from_string("vers:lexicographic/<~")
     assert LexicographicVersion(None) in VersionRange.from_string("vers:lexicographic/*")
     assert LexicographicVersion("ABC") in VersionRange.from_string("vers:lexicographic/>abc|<=None")
+
+
+@pytest.mark.parametrize(
+    "range_class",
+    [
+        version_range.ConanVersionRange,
+        version_range.DebianVersionRange,
+        version_range.GemVersionRange,
+        version_range.MavenVersionRange,
+        version_range.NginxVersionRange,
+        version_range.NpmVersionRange,
+        version_range.NugetVersionRange,
+        version_range.OpensslVersionRange,
+        version_range.PypiVersionRange,
+        version_range.RpmVersionRange,
+    ],
+)
+def test_from_native_none_raises_invalid_version_range(range_class):
+    with pytest.raises(version_range.InvalidVersionRange):
+        range_class.from_native(None)
