@@ -176,10 +176,13 @@ is_valid_debian_version = re.compile(
     r"("
     # upstream  can contain only alphanumerics and the characters . + -
     # ~ (full stop, plus, hyphen, tilde)
-    r"[A-Za-z0-9\.\+\~\-]+"
+    # The underscore is also accepted: Debian policy does not allow it, but dpkg
+    # only warns about it and such versions exist in the wild, as in
+    # "1:1.12_1.12.6-1+deb9u1build0.18.04.1"
+    r"[A-Za-z0-9\.\+\~\-_]+"
     r"|"
     # If there is no debian_revision then hyphens are not allowed in version.
-    r"[A-Za-z0-9\.\+\~]+-[A-Za-z0-9\+\.\~]+"
+    r"[A-Za-z0-9\.\+\~_]+-[A-Za-z0-9\+\.\~_]+"
     r")?"
     r"$"
 ).match
@@ -435,4 +438,7 @@ characters_order = {
     "+": 54,
     "-": 55,
     ".": 56,
+    # The underscore is not allowed by Debian policy, but dpkg accepts it with a
+    # warning and sorts it by its ASCII value, after the other punctuation.
+    "_": 57,
 }

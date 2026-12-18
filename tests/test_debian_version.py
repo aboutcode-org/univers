@@ -171,6 +171,29 @@ class DebianVersionTest(TestCase):
         assert compare_versions("2:0.0.44-nobin", "2:0.0.44-1") == 1
         assert compare_versions("2:0.0.44-1", "2:0.0.44-1") == 0
 
-    @pytest.mark.xfail(reason="Not yet supported")
     def test_can_parse_complex_version_is_not_invalid(self):
-        Version.from_string("1:1.12_1.12.6-1+deb9u1build0.18.04.1")
+        v = Version.from_string("1:1.12_1.12.6-1+deb9u1build0.18.04.1")
+        assert v.epoch == 1
+        assert v.upstream == "1.12_1.12.6"
+        assert v.revision == "1+deb9u1build0.18.04.1"
+
+    def test_underscore_in_upstream_sorts_like_dpkg(self):
+        # dpkg sorts non-letters by ASCII value after all letters:
+        # "~" < "" < letters < "+" < "-" < "." < "_"
+        assert compare_strings("1.12_1", "1.12.1") == 1
+        assert compare_strings("1.12_1", "1.12a1") == 1
+        assert compare_strings("1.12_1", "1.12~1") == 1
+        assert compare_strings("1.12_1", "1.12_1") == 0
+        assert compare_versions("1:1.12_1.12.6-1", "1:1.12_1.12.7-1") == -1
+        assert compare_versions("1:1.12_1.12.6-1", "1:1.12.1.12.6-1") == 1
+
+    def test_underscore_is_accepted_in_revision_like_dpkg(self):
+        v = Version.from_string("1.0-1_1")
+        assert v.upstream == "1.0"
+        assert v.revision == "1_1"
+        assert compare_versions("1.0-1_1", "1.0-1.1") == 1
+
+    def test_other_invalid_characters_are_still_rejected(self):
+        for invalid in ("1.0 1", "1.0@1", "1.0-1@1", "a1.0", "1:"):
+            with pytest.raises(ValueError):
+                Version.from_string(invalid)
