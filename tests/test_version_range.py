@@ -478,3 +478,11 @@ def test_cargo_version_range():
     assert SemverVersion("1.0.0-pre.2") in range_explicit_pre
     assert SemverVersion("1.0.0") in range_explicit_pre
     assert SemverVersion("2.0.0-pre.1") not in range_explicit_pre
+
+    range_bounded = VersionRange.from_string("vers:cargo/>=1.0.0|<1.5.0")
+    assert SemverVersion("1.2.0") in range_bounded
+    assert SemverVersion("1.2.0-rc.1") not in range_bounded
+
+    range_lt_2 = VersionRange.from_string("vers:cargo/<2.0.0")
+    assert SemverVersion("1.9.0") in range_lt_2
+    assert SemverVersion("1.9.0-beta") not in range_lt_2

@@ -1000,6 +1000,17 @@ class CargoVersionRange(VersionRange):
     version_class = versions.SemverVersion
 
     def __contains__(self, version):
+        """
+        Return True if ``version`` is contained in this Cargo version range.
+
+        Follows Cargo prerelease matching semantics rather than plain SemVer
+        range membership: prereleases are excluded unless a constraint explicitly
+        targets the same ``(major, minor, patch)`` core with a prerelease. As
+        a trade-off, bounded ranges such as ``>=1.0.0|<1.5.0`` or ``<2.0.0``
+        return False for prereleases (e.g. ``1.2.0-rc.1``, ``1.9.0-beta``), so
+        advisory or affected-version callers that still need prereleases should
+        handle that at the matching layer.
+        """
         if self.version_class is AllVersion:
             return True
 
