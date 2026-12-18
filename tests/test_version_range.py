@@ -458,3 +458,31 @@ def test_version_range_lexicographic():
     assert LexicographicVersion(-123) in VersionRange.from_string("vers:lexicographic/<~")
     assert LexicographicVersion(None) in VersionRange.from_string("vers:lexicographic/*")
     assert LexicographicVersion("ABC") in VersionRange.from_string("vers:lexicographic/>abc|<=None")
+
+
+def test_cargo_version_range():
+    range_ge_1 = VersionRange.from_string("vers:cargo/>=1.0.0")
+    assert SemverVersion("1.0.0") in range_ge_1
+    assert SemverVersion("2.0.0") in range_ge_1
+    assert SemverVersion("0.1.0") not in range_ge_1
+    assert SemverVersion("0.0.1") not in range_ge_1
+    assert SemverVersion("1.0.0-pre") not in range_ge_1
+    assert SemverVersion("2.0.0-pre") not in range_ge_1
+
+    range_star = VersionRange.from_string("vers:cargo/*")
+    assert SemverVersion("0.9.1") in range_star
+    assert SemverVersion("2.9.0") in range_star
+    assert SemverVersion("1.0.0-pre") not in range_star
+
+    range_explicit_pre = VersionRange.from_string("vers:cargo/>=1.0.0-pre.1")
+    assert SemverVersion("1.0.0-pre.2") in range_explicit_pre
+    assert SemverVersion("1.0.0") in range_explicit_pre
+    assert SemverVersion("2.0.0-pre.1") not in range_explicit_pre
+
+    range_bounded = VersionRange.from_string("vers:cargo/>=1.0.0|<1.5.0")
+    assert SemverVersion("1.2.0") in range_bounded
+    assert SemverVersion("1.2.0-rc.1") not in range_bounded
+
+    range_lt_2 = VersionRange.from_string("vers:cargo/<2.0.0")
+    assert SemverVersion("1.9.0") in range_lt_2
+    assert SemverVersion("1.9.0-beta") not in range_lt_2

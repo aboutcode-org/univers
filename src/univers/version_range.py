@@ -999,6 +999,42 @@ class CargoVersionRange(VersionRange):
     scheme = "cargo"
     version_class = versions.SemverVersion
 
+    def __contains__(self, version):
+        """
+        Return True if ``version`` is contained in this Cargo version range.
+
+        Follows Cargo prerelease matching semantics rather than plain SemVer
+        range membership: prereleases are excluded unless a constraint explicitly
+        targets the same ``(major, minor, patch)`` core with a prerelease. As
+        a trade-off, bounded ranges such as ``>=1.0.0|<1.5.0`` or ``<2.0.0``
+        return False for prereleases (e.g. ``1.2.0-rc.1``, ``1.9.0-beta``), so
+        advisory or affected-version callers that still need prereleases should
+        handle that at the matching layer.
+        """
+        if self.version_class is AllVersion:
+            return True
+
+        if self.version_class is NoneVersion:
+            return False
+
+        if not isinstance(version, self.version_class):
+            raise TypeError(
+                f"{version!r} is not of expected type: {self.version_class!r}",
+            )
+
+        if version.prerelease:
+            target_core = (version.major, version.minor, version.patch)
+            has_matching_prerelease_constraint = any(
+                c.version is not None
+                and c.version.prerelease
+                and (c.version.major, c.version.minor, c.version.patch) == target_core
+                for c in self.constraints
+            )
+            if not has_matching_prerelease_constraint:
+                return False
+
+        return super().__contains__(version)
+
 
 class MozillaVersionRange(VersionRange):
     scheme = "mozilla"
