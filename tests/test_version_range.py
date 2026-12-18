@@ -85,6 +85,95 @@ class TestVersionRangeRoundtrip(SchemaDrivenVersTest):
         return str(VersionRange.from_string(self.input["vers"]))
 
 
+# Lexicographic versions isolate VERS encoding from scheme-specific parsing.
+@pytest.mark.parametrize(
+    "vers, expected_comparator, expected_version",
+    [
+        ("vers:lexicographic/1%3E2", "=", "1>2"),
+        ("vers:lexicographic/1%3C2", "=", "1<2"),
+        ("vers:lexicographic/1%3D2", "=", "1=2"),
+        ("vers:lexicographic/1%212", "=", "1!2"),
+        ("vers:lexicographic/1%2A2", "=", "1*2"),
+        ("vers:lexicographic/foo%7Cbar", "=", "foo|bar"),
+        ("vers:lexicographic/foo%25bar", "=", "foo%bar"),
+        ("vers:lexicographic/foo%252Fbar", "=", "foo%2Fbar"),
+        ("vers:lexicographic/>1%3E2", ">", "1>2"),
+        ("vers:lexicographic/>=1%3E2", ">=", "1>2"),
+    ],
+)
+def test_vers_percent_encoding_decodes_once_and_roundtrips(
+    vers, expected_comparator, expected_version
+):
+    version_range = VersionRange.from_string(vers)
+
+    constraints = version_range.to_dict()["constraints"]
+    assert len(constraints) == 1
+    assert constraints[0] == {
+        "comparator": expected_comparator,
+        "version": expected_version,
+    }
+    assert version_range.to_string() == vers
+
+
+@pytest.mark.parametrize(
+    "vers",
+    [
+        "vers:lexicographic/1%",
+        "vers:lexicographic/1%2",
+        "vers:lexicographic/1%2G2",
+    ],
+)
+def test_vers_rejects_malformed_percent_encoding(vers):
+    with pytest.raises(ValueError, match="invalid percent-encoding"):
+        VersionRange.from_string(vers)
+
+
+@pytest.mark.parametrize(
+    "vers",
+    [
+        "vers:lexicographic/1%2f2",
+        "vers:lexicographic/1%412",
+        "vers:lexicographic/1%3A2",
+        "vers:lexicographic/1%2F2",
+    ],
+)
+def test_vers_rejects_noncanonical_percent_encoding(vers):
+    with pytest.raises(ValueError, match="non-canonical percent-encoding"):
+        VersionRange.from_string(vers)
+
+
+@pytest.mark.parametrize(
+    "vers",
+    [
+        "vers:lexicographic/1>2",
+        "vers:lexicographic/1<2",
+        "vers:lexicographic/1=2",
+        "vers:lexicographic/1!2",
+        "vers:lexicographic/1*2",
+    ],
+)
+def test_vers_rejects_unquoted_reserved_version_characters(vers):
+    with pytest.raises(ValueError):
+        VersionRange.from_string(vers)
+
+
+@pytest.mark.parametrize(
+    "vers",
+    [
+        "vers:lexicographic/1%092",
+        "vers:lexicographic/1%FF2",
+    ],
+)
+def test_vers_rejects_encoded_control_or_non_ascii_characters(vers):
+    with pytest.raises(ValueError):
+        VersionRange.from_string(vers)
+
+
+def test_vers_percent_encoding_spec_example():
+    version_range = VersionRange.from_string("vers:npm/1.0%252F0")
+    assert version_range.to_dict()["constraints"][0]["version"] == "1.0%2F0"
+
+
 @pytest.mark.parametrize("test_case", json.load(open(TEST_DATA_PYPI_ROUNDTRIP)))
 def test_pypi_range_roundtrip(test_case):
     test = TestVersionRangeRoundtrip.from_data(data=test_case)
