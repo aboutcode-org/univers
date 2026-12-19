@@ -1,6 +1,12 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+- Accept underscore in Debian versions like dpkg https://github.com/aboutcode-org/univers/pull/254
+
+
 Version v32.0.1
 ----------------
 
