@@ -9,6 +9,7 @@ from typing import Union
 
 import attr
 import semantic_version
+from packaging import version as packaging_version
 from packaging.specifiers import InvalidSpecifier
 from packaging.specifiers import SpecifierSet
 from semantic_version.base import AllOf
@@ -680,6 +681,184 @@ class DebianVersionRange(VersionRange):
         return cls(constraints=constraints)
 
 
+def get_pypi_specifier_intervals(spec):
+    """
+    Return a list of intervals of versions matched by a packaging ``spec``
+    Specifier. An interval is a (lower, upper) tuple of bounds and a bound is
+    either None (unbounded) or a (version, inclusive) tuple.
+    Raise an InvalidVersionRange for an unsupported specifier.
+
+    For example:
+    >>> from packaging.specifiers import Specifier
+    >>> get_pypi_specifier_intervals(Specifier("~=1.4.5"))
+    [((PypiVersion(string='1.4.5'), True), (PypiVersion(string='1.5.dev0'), False))]
+    >>> get_pypi_specifier_intervals(Specifier("==1.4.*"))
+    [((PypiVersion(string='1.4.dev0'), True), (PypiVersion(string='1.5.dev0'), False))]
+    """
+    operator = spec.operator
+    version = spec.version
+
+    if operator == "===":
+        raise InvalidVersionRange(f"Unsupported PyPI version constraint operator: {spec!r}")
+
+    if version.endswith(".*"):
+        # "==1.4.*" matches every version with a 1.4 release prefix, including
+        # pre-releases such as 1.4rc1: from 1.4.dev0 up to, excluding, 1.5.dev0
+        prefix = version[: -len(".*")]
+        lowest = versions.PypiVersion(f"{prefix}.dev0")
+        next_prefix = get_next_release_prefix(prefix)
+        if operator == "==":
+            return [((lowest, True), (next_prefix, False))]
+        if operator == "!=":
+            return [(None, (lowest, False)), ((next_prefix, True), None)]
+        raise InvalidVersionRange(f"Unsupported PyPI version: {spec!r}")
+
+    try:
+        version = versions.PypiVersion(version)
+    except Exception as e:
+        raise InvalidVersionRange(f"Invalid PyPI version: {spec!r}") from e
+
+    if operator == "~=":
+        # per https://peps.python.org/pep-0440/#compatible-release
+        # "~=1.4.5" is ">=1.4.5, ==1.4.*" and "~=1.4" is ">=1.4, ==1.*"
+        release_length = len(version.value.release) - 1
+        next_prefix = get_next_release_prefix(version.string, length=release_length)
+        return [((version, True), (next_prefix, False))]
+
+    if operator == "==":
+        return [((version, True), (version, True))]
+    if operator == "!=":
+        return [(None, (version, False)), ((version, False), None)]
+    if operator == ">=":
+        return [((version, True), None)]
+    if operator == ">":
+        return [((version, False), None)]
+    if operator == "<=":
+        return [(None, (version, True))]
+    if operator == "<":
+        return [(None, (version, False))]
+
+    raise InvalidVersionRange(f"Unsupported PyPI version constraint operator: {spec!r}")
+
+
+def get_next_release_prefix(version, length=None):
+    """
+    Return the lowest PypiVersion that comes after every version that starts
+    with the first ``length`` release segments of a ``version`` string, or
+    with all its release segments if ``length`` is None.
+
+    For example:
+    >>> get_next_release_prefix("1.4")
+    PypiVersion(string='1.5.dev0')
+    >>> get_next_release_prefix("1.4.5", length=2)
+    PypiVersion(string='1.5.dev0')
+    >>> get_next_release_prefix("1!2.2.post3", length=1)
+    PypiVersion(string='1!3.dev0')
+    """
+    parsed = packaging_version.Version(version)
+    segments = list(parsed.release[:length])
+    segments[-1] += 1
+    next_prefix = ".".join(str(segment) for segment in segments) + ".dev0"
+    if parsed.epoch:
+        next_prefix = f"{parsed.epoch}!{next_prefix}"
+    return versions.PypiVersion(next_prefix)
+
+
+def intersect_intervals(intervals, other_intervals):
+    """
+    Return a sorted list of the non-empty intersections of each interval of
+    the ``intervals`` list with each interval of the ``other_intervals`` list.
+    """
+    intersections = []
+    for lower, upper in intervals:
+        for other_lower, other_upper in other_intervals:
+            interval = (
+                get_highest_lower_bound(lower, other_lower),
+                get_lowest_upper_bound(upper, other_upper),
+            )
+            if not is_empty_interval(interval):
+                intersections.append(interval)
+
+    return sorted(intersections, key=lambda interval: get_lower_bound_key(interval[0]))
+
+
+def get_lower_bound_key(bound):
+    """
+    Return a sort key for a lower ``bound``: unbounded first, and an inclusive
+    bound before an exclusive bound on the same version.
+    """
+    if bound is None:
+        return (False,)
+    version, inclusive = bound
+    return (True, version, not inclusive)
+
+
+def get_highest_lower_bound(bound, other):
+    if bound is None:
+        return other
+    if other is None:
+        return bound
+    return max(bound, other, key=get_lower_bound_key)
+
+
+def get_lowest_upper_bound(bound, other):
+    if bound is None:
+        return other
+    if other is None:
+        return bound
+    # on the same version, an exclusive bound (False) is lower than an inclusive one
+    return min(bound, other)
+
+
+def is_empty_interval(interval):
+    lower, upper = interval
+    if lower is None or upper is None:
+        return False
+    lower_version, lower_inclusive = lower
+    upper_version, upper_inclusive = upper
+    if lower_version == upper_version:
+        return not (lower_inclusive and upper_inclusive)
+    return lower_version > upper_version
+
+
+def get_constraints_from_intervals(intervals):
+    """
+    Return a list of VersionConstraint for a sorted list of disjoint
+    ``intervals``. Two intervals separated by a single excluded version are
+    written with a "!=" constraint.
+    """
+    constraints = []
+    for lower, upper in intervals:
+        if lower is None and upper is None:
+            return [VersionConstraint(comparator="*", version_class=versions.PypiVersion)]
+
+        if lower and upper and lower[0] == upper[0]:
+            constraints.append(VersionConstraint(comparator="=", version=lower[0]))
+            continue
+
+        if lower:
+            version, inclusive = lower
+            previous = constraints[-1] if constraints else None
+            if (
+                not inclusive
+                and previous
+                and previous.comparator == "<"
+                and previous.version == version
+            ):
+                # "<1.5" followed by ">1.5" excludes only 1.5
+                constraints[-1] = VersionConstraint(comparator="!=", version=version)
+            else:
+                comparator = ">=" if inclusive else ">"
+                constraints.append(VersionConstraint(comparator=comparator, version=version))
+
+        if upper:
+            version, inclusive = upper
+            comparator = "<=" if inclusive else "<"
+            constraints.append(VersionConstraint(comparator=comparator, version=version))
+
+    return constraints
+
+
 class PypiVersionRange(VersionRange):
     """
     PyPI PEP 440 version range.
@@ -724,7 +903,7 @@ class PypiVersionRange(VersionRange):
         Raise a univers.versions.InvalidVersion
         """
         # TODO: environment markers are not yet supported
-        # TODO: handle  .* version, ~= and === operators
+        # TODO: handle the === operator
 
         if ";" in string:
             raise InvalidVersionRange(f"Unsupported PyPI environment marker: {string!r}")
@@ -742,34 +921,24 @@ class PypiVersionRange(VersionRange):
         except InvalidSpecifier as e:
             raise InvalidVersionRange() from e
 
-        # Note that in PyPI all constraints apply
-
-        constraints = []
+        # In PyPI all the specifiers of a set apply: intersect their intervals.
+        intervals = [(None, None)]
         unsupported_messages = []
         for spec in specifiers:
-            operator = spec.operator
-            version = spec.version
-
-            if operator == "~=" or operator == "===":
-                msg = f"Unsupported PyPI version constraint operator: {spec!r}"
-                unsupported_messages.append(msg)
-
-            if str(version).endswith(".*"):
-                msg = f"Unsupported PyPI version: {spec!r}"
-                unsupported_messages.append(msg)
-
             try:
-                version = cls.version_class(version)
-                comparator = cls.vers_by_native_comparators[operator]
-                constraint = VersionConstraint(comparator=comparator, version=version)
-                constraints.append(constraint)
-            except:
-                msg = f"Invalid PyPI version: {spec!r}"
-                unsupported_messages.append(msg)
+                spec_intervals = get_pypi_specifier_intervals(spec)
+            except InvalidVersionRange as e:
+                unsupported_messages.extend(e.args)
+                continue
+            intervals = intersect_intervals(intervals, spec_intervals)
 
         if unsupported_messages:
             raise InvalidVersionRange(*unsupported_messages)
 
+        if not intervals:
+            raise InvalidVersionRange(f"PyPI version range matches no version: {string!r}")
+
+        constraints = get_constraints_from_intervals(intervals)
         return cls(constraints=constraints)
 
 

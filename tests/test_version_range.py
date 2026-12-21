@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 import pytest
+from packaging.specifiers import SpecifierSet
 
 from tests import SchemaDrivenVersTest
 from univers.version_constraint import VersionConstraint
@@ -273,15 +274,31 @@ def test_all_schemes_are_tested_for_round_tripping():
 @pytest.mark.parametrize(
     "range, will_pass, expected",
     [
-        (" ~= 0.9", False, "Unsupported PyPI version constraint operator"),
-        ("~= 1.3", False, "Unsupported PyPI version constraint operator"),
+        (" ~= 0.9", True, "vers:pypi/>=0.9|<1.dev0"),
+        ("~= 1.3", True, "vers:pypi/>=1.3|<2.dev0"),
         (" >= 1.0", True, "vers:pypi/>=1.0"),
-        (" != 1.3.4.*", False, "Unsupported PyPI version"),
+        (" != 1.3.4.*", True, "vers:pypi/<1.3.4.dev0|>=1.3.5.dev0"),
         ("< 2.0", True, "vers:pypi/<2.0"),
         ("~= 1.3.4.*", False, ""),
-        ("==1. *", False, "Unsupported PyPI version"),
+        ("==1. *", True, "vers:pypi/>=1.dev0|<2.dev0"),
         ("==1.3.4 ) (", False, "Unsupported character"),
-        ("===1.0", False, "Unsupported PyPI version"),
+        ("===1.0", False, "Unsupported PyPI version constraint operator"),
+        ("==1*", False, ""),
+        ("~=1", False, ""),
+        ("~=1*", False, ""),
+        ("!=1*", False, ""),
+        (">=1*", False, ""),
+        (">1*", False, ""),
+        ("<=1*", False, ""),
+        ("<1*", False, ""),
+        ("~=1.*.*", False, ""),
+        ("~=*.1", False, ""),
+        ("~=1.*.2", False, ""),
+        ("~=*", False, ""),
+        (">=1.*", False, ""),
+        ("~=1.*", False, ""),
+        (">=2.0, <1.0", False, "PyPI version range matches no version"),
+        ("~=0.9, >=1.0, !=1.3.4.*, <2.0", False, "PyPI version range matches no version"),
     ],
 )
 def test_PypiVersionRange_raises_ivr_for_unsupported_and_invalid_ranges(range, will_pass, expected):
@@ -293,6 +310,69 @@ def test_PypiVersionRange_raises_ivr_for_unsupported_and_invalid_ranges(range, w
             assert expected in str(ivre)
     else:
         assert expected == str(PypiVersionRange.from_native(range))
+
+
+@pytest.mark.parametrize(
+    "native, expected",
+    [
+        ("~=1.4.5", "vers:pypi/>=1.4.5|<1.5.dev0"),
+        ("~=1.4.5a4", "vers:pypi/>=1.4.5a4|<1.5.dev0"),
+        ("~=2.2.post3", "vers:pypi/>=2.2.post3|<3.dev0"),
+        ("~=1!2.3", "vers:pypi/>=1!2.3|<1!3.dev0"),
+        ("==1.4.*", "vers:pypi/>=1.4.dev0|<1.5.dev0"),
+        ("==1!2.*", "vers:pypi/>=1!2.dev0|<1!3.dev0"),
+        ("!=1.4.*", "vers:pypi/<1.4.dev0|>=1.5.dev0"),
+        ("~=1.4, !=1.4.3", "vers:pypi/>=1.4|!=1.4.3|<2.dev0"),
+        ("~=1.4, <1.9", "vers:pypi/>=1.4|<1.9"),
+        (">=1.0, !=1.3.*, <2.0", "vers:pypi/>=1.0|<1.3.dev0|>=1.4.dev0|<2.0"),
+        (">=1.5, !=1.3.*", "vers:pypi/>=1.5"),
+        (">=1.0, >=1.2", "vers:pypi/>=1.2"),
+        (">=1.0, <=1.0", "vers:pypi/1.0"),
+        (">=1.0, !=1.0", "vers:pypi/>1.0"),
+        (">=1.0, !=1.5, !=1.6, <2", "vers:pypi/>=1.0|!=1.5|!=1.6|<2"),
+    ],
+)
+def test_PypiVersionRange_from_native_with_compatible_and_prefix_specifiers(native, expected):
+    assert str(PypiVersionRange.from_native(native)) == expected
+
+
+@pytest.mark.parametrize(
+    "native",
+    [
+        "~=1.4.5",
+        "~=1.4",
+        "==1.4.*",
+        "!=1.4.*",
+        "~=1.4, !=1.4.7",
+        ">=1.0, !=1.3.*, <2.0",
+        ">=1.0, >=1.4, <=1.6, <=1.9",
+    ],
+)
+def test_PypiVersionRange_containment_matches_packaging(native):
+    specifiers = SpecifierSet(native)
+    version_range = PypiVersionRange.from_native(native)
+    for version in [
+        "0.9",
+        "1.0",
+        "1.3.dev0",
+        "1.3rc1",
+        "1.3",
+        "1.3.9",
+        "1.4.dev0",
+        "1.4rc1",
+        "1.4",
+        "1.4.5a1",
+        "1.4.5",
+        "1.4.7",
+        "1.4.99.post1",
+        "1.5.dev0",
+        "1.5rc1",
+        "1.5",
+        "1.9",
+        "2.0",
+    ]:
+        expected = specifiers.contains(version, prereleases=True)
+        assert (PypiVersion(version) in version_range) == expected, version
 
 
 def test_invert():
