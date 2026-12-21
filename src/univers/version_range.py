@@ -4,6 +4,7 @@
 #
 # Visit https://aboutcode.org and https://github.com/aboutcode-org/univers for support and download.
 
+import re
 from typing import List
 from typing import Union
 
@@ -13,6 +14,7 @@ from packaging.specifiers import InvalidSpecifier
 from packaging.specifiers import SpecifierSet
 from semantic_version.base import AllOf
 from semantic_version.base import AnyOf
+from semantic_version.base import Range
 
 from univers import gem
 from univers import maven
@@ -318,22 +320,52 @@ def get_allof_constraints(cls, clause):
     return allof_constraints
 
 
+is_npm_partial_version = re.compile(
+    r"^[<>=~^vV]*(?:\d+|[xX*])(?:\.(?:\d+|[xX*]))?(?:\.(?:\d+|[xX*]))?$"
+).match
+
+
+def is_npm_partial_range_item(string):
+    """
+    Return True if the node-semver range item ``string`` is a partial version
+    (``1``, ``1.2``) or a version with a wildcard (``1.x``, ``1.2.*``), with or
+    without a leading operator. Return False for a full MAJOR.MINOR.PATCH.
+
+    For example::
+
+    >>> assert is_npm_partial_range_item("1")
+    >>> assert is_npm_partial_range_item("^0.x")
+    >>> assert is_npm_partial_range_item(">1.2")
+    >>> assert is_npm_partial_range_item("1.2.X")
+    >>> assert not is_npm_partial_range_item("1.2.3")
+    >>> assert not is_npm_partial_range_item("^1.2.3")
+    >>> assert not is_npm_partial_range_item("1.2.3-beta.1")
+    """
+    if not is_npm_partial_version(string):
+        return False
+    version = string.lstrip("<>=~^vV")
+    return len(version.split(".")) < 3 or any(c in version for c in "xX*")
+
+
 def get_npm_version_constraints_from_semver_npm_spec(string, cls):
     """
     Return a VersionConstraint for the provided ``string``.
     """
     spec = semantic_version.NpmSpec(string)
     clause = spec.clause.simplify()
-    if isinstance(clause, (AnyOf, AllOf)):
-        anyof_constraints = []
-        if isinstance(clause, AnyOf):
-            for allof_clause in clause.clauses:
-                anyof_constraints.extend(get_allof_constraints(cls, allof_clause))
-        elif isinstance(clause, AllOf):
-            alloc = get_allof_constraints(cls, clause)
-            anyof_constraints.extend(alloc)
-        else:
-            raise ValueError(f"Unknown clause type: {spec!r}")
+    anyof_constraints = []
+    if isinstance(clause, AnyOf):
+        for allof_clause in clause.clauses:
+            anyof_constraints.extend(get_allof_constraints(cls, allof_clause))
+    elif isinstance(clause, AllOf):
+        anyof_constraints.extend(get_allof_constraints(cls, clause))
+    elif isinstance(clause, Range):
+        # a spec such as ">=1.x" simplifies to a single comparator
+        comparator = cls.vers_by_native_comparators[clause.operator]
+        version = cls.version_class(str(clause.target))
+        anyof_constraints.append(VersionConstraint(comparator=comparator, version=version))
+    else:
+        raise ValueError(f"Unknown clause type: {spec!r}")
     return anyof_constraints
 
 
@@ -360,7 +392,7 @@ class NpmVersionRange(VersionRange):
         # an NpmSpec handles parsing of both the semver versions and node-semver
         # ranges at once
 
-        if string == "*":
+        if string.strip() in ("", "x", "X", "*"):
             return cls(
                 constraints=[
                     VersionConstraint.from_string(string="*", version_class=cls.version_class)
@@ -388,10 +420,10 @@ class NpmVersionRange(VersionRange):
                     comparator = cls.vers_by_native_comparators[cmp]
                     continue
                 if comparator:
-                    if constraint.endswith(".x"):
+                    if is_npm_partial_range_item(constraint):
                         constraints.extend(
                             get_npm_version_constraints_from_semver_npm_spec(
-                                string=constraint, cls=cls
+                                string=f"{comparator}{constraint}", cls=cls
                             )
                         )
                     else:
@@ -400,8 +432,15 @@ class NpmVersionRange(VersionRange):
                             VersionConstraint(comparator=comparator, version=vrc(constraint))
                         )
                 else:
+                    # Handle partial versions and wildcards such as 1, 1.2, 1.x, ^0.x or >1.2
+                    if is_npm_partial_range_item(constraint):
+                        constraints.extend(
+                            get_npm_version_constraints_from_semver_npm_spec(
+                                string=constraint, cls=cls
+                            )
+                        )
                     # Handle caret range expression.
-                    if constraint.startswith("^"):
+                    elif constraint.startswith("^"):
                         base_version = vrc(constraint.lstrip("^"))
                         prerelease = base_version.value.prerelease
                         base_version.value.prerelease = ()
