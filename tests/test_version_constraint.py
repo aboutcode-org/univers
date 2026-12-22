@@ -96,3 +96,16 @@ def test_invalid_vers_comparator_prefixes(spec):
             string=spec,
             version_class=versions.SemverVersion,
         )
+
+
+def test_version_constraint_validate_accepts_a_tuple():
+    low = VersionConstraint(comparator=">=", version=versions.PypiVersion("1.0"))
+    high = VersionConstraint(comparator="<", version=versions.PypiVersion("2.0"))
+    assert VersionConstraint.validate((high, low))
+
+
+def test_version_constraint_validate_rejects_an_invalid_tuple():
+    low = VersionConstraint(comparator=">=", version=versions.PypiVersion("1.0"))
+    high = VersionConstraint(comparator=">=", version=versions.PypiVersion("2.0"))
+    with pytest.raises(ValueError):
+        VersionConstraint.validate((high, low))
