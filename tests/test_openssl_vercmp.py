@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests import SchemaDrivenVersTest
+from univers.version_range import VersionRange
 from univers.versions import LegacyOpensslVersion
 from univers.versions import OpensslVersion
 from univers.versions import SemverVersion
@@ -163,3 +164,56 @@ def test_openssl_semver_comparison(version1, comparator, version2, expected):
     except TypeError:
         result = "TypeError"
     assert result is expected
+
+
+@pytest.mark.parametrize("version_class", [LegacyOpensslVersion, OpensslVersion])
+@pytest.mark.parametrize(
+    "older, newer",
+    [
+        ("1.0.1f", "1.0.2-beta1"),
+        ("1.0.2-beta1", "1.0.2-beta2"),
+        ("1.0.2-beta1", "1.0.2"),
+        ("1.0.2-beta1", "1.0.2a"),
+        ("1.1.1-pre9", "1.1.1"),
+        ("0.9.8l", "0.9.8m-beta1"),
+        ("0.9.8m-beta1", "0.9.8m"),
+    ],
+)
+def test_openssl_prerelease_comparison(version_class, older, newer):
+    older = version_class(older)
+    newer = version_class(newer)
+    for comparator in ("<", "<="):
+        assert compare(older, comparator, newer) is True
+        assert compare(newer, comparator, older) is False
+    for comparator in (">", ">="):
+        assert compare(older, comparator, newer) is False
+        assert compare(newer, comparator, older) is True
+
+
+@pytest.mark.parametrize(
+    "version, expected",
+    [
+        ("1.0.1", False),
+        ("1.0.2k", False),
+        ("0.9.6-cvs", False),
+        ("0.9.7-alpha2", True),
+        ("1.0.2-beta1", True),
+        ("1.1.1-pre9", True),
+        ("0.9.8m-beta1", True),
+    ],
+)
+def test_openssl_is_prerelease(version, expected):
+    assert LegacyOpensslVersion(version).is_prerelease() is expected
+
+
+@pytest.mark.parametrize(
+    "version, version_range, expected",
+    [
+        ("1.0.2-beta1", "vers:openssl/<=1.0.2", True),
+        ("1.0.2-beta1", "vers:openssl/>=1.0.2", False),
+        ("1.0.2", "vers:openssl/<=1.0.2", True),
+        ("1.0.2", "vers:openssl/>=1.0.2", True),
+    ],
+)
+def test_openssl_prerelease_in_range(version, version_range, expected):
+    assert (OpensslVersion(version) in VersionRange.from_string(version_range)) is expected

@@ -540,27 +540,43 @@ class LegacyOpensslVersion(Version):
     def __str__(self):
         return f"{self.major}.{self.minor}.{self.build}{self.patch}"
 
+    def _sort_key(self):
+        """
+        Return a tuple to order versions such that a pre-release comes right before
+        its release, as in 0.9.8l < 0.9.8m-beta1 < 0.9.8m
+        """
+        base = self.major, self.minor, self.build
+        if self.is_prerelease():
+            letters, _, prerelease = self.patch.partition("-")
+            return base + (letters, 0, prerelease)
+        return base + (self.patch, 1, "")
+
     def __lt__(self, other):
         if not isinstance(other, self.__class__):
             return NotImplemented
-        # Check if versions have the same base, and `one and only one` of them is a pre-release.
-        if (self.major, self.minor, self.build) == (other.major, other.minor, other.build) and (
-            self.is_prerelease() != other.is_prerelease()
-        ):
-            return self.is_prerelease()
-        return self.value.__lt__(other.value)
+        return self._sort_key() < other._sort_key()
+
+    def __le__(self, other):
+        if not isinstance(other, self.__class__):
+            return NotImplemented
+        return self._sort_key() <= other._sort_key()
 
     def __gt__(self, other):
         if not isinstance(other, self.__class__):
             return NotImplemented
-        if (self.major, self.minor, self.build) == (other.major, other.minor, other.build) and (
-            self.is_prerelease() != other.is_prerelease()
-        ):
-            return other.is_prerelease()
-        return self.value.__gt__(other.value)
+        return self._sort_key() > other._sort_key()
+
+    def __ge__(self, other):
+        if not isinstance(other, self.__class__):
+            return NotImplemented
+        return self._sort_key() >= other._sort_key()
 
     def is_prerelease(self):
-        return self.patch.startswith(("-beta", "-alpha"))
+        """
+        Return True if this is a pre-release such as 1.0.2-beta1, 1.1.1-pre9 or 0.9.8m-beta1
+        """
+        _, _, suffix = self.patch.partition("-")
+        return suffix.startswith(("alpha", "beta", "pre"))
 
 
 class OpensslVersion(Version):
