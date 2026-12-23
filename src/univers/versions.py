@@ -770,7 +770,6 @@ class AutoconfVersion(Version):
             return False
 
 
-
 AVAILABLE_VERSIONS = [
     SemverVersion,
     GolangVersion,
