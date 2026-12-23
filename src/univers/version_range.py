@@ -140,7 +140,7 @@ class VersionRange:
 
         # There is only one star: "*" must only occur once and alone in a range,
         # without any other constraint or version.
-        if constraints.startswith("*"):
+        if constraints.startswith("*") or "|*" in constraints:
             if constraints != "*":
                 raise ValueError(f"{vers!r} contains an invalid '*' constraint.")
             return range_class(

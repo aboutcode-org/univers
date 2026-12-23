@@ -61,6 +61,16 @@ TEST_DATA_PYPI_CONTAINMENT = TEST_DATA_PARENT / "pypi_range_containment.json"
 TEST_DATA_PYPI_ROUNDTRIP = TEST_DATA_PARENT / "pypi_range_roundtrip.json"
 
 
+@pytest.mark.parametrize("constraints", ["*|1.0", "1.0|*", ">=1.0|*|<2.0", "1.0|*2.0"])
+def test_wildcard_must_be_the_only_constraint(constraints):
+    with pytest.raises(ValueError, match="invalid .* constraint"):
+        VersionRange.from_string(f"vers:pypi/{constraints}")
+
+
+def test_standalone_wildcard_matches_any_version():
+    assert PypiVersion("1.0") in VersionRange.from_string("vers:pypi/*")
+
+
 class TestVersionRangeContainment(SchemaDrivenVersTest):
     def containment(self):
         version_range = VersionRange.from_string(self.input["vers"])
