@@ -345,6 +345,18 @@ def test_build_range_from_snyk_advisory_string_bracket():
     assert str(vr) == expected
 
 
+@pytest.mark.parametrize("expression", [">=1.0   <2.0", ">=1.0\t<2.0", ">= 1.0 < 2.0"])
+def test_snyk_range_accepts_whitespace_between_bounds(expression):
+    vr = build_range_from_snyk_advisory_string("pypi", expression)
+    assert str(vr) == "vers:pypi/>=1.0|<2.0"
+
+
+@pytest.mark.parametrize("expression", [">=1.0 <", "> =1.0", ">= <2.0", "   "])
+def test_snyk_range_rejects_incomplete_bounds(expression):
+    with pytest.raises(ValueError):
+        build_range_from_snyk_advisory_string("pypi", expression)
+
+
 def test_build_range_from_snyk_advisory_string_spaced():
     expression = [">=4.1.0 <4.4.1", ">2.1.0 <=3.2.7"]
     vr = build_range_from_snyk_advisory_string("composer", expression)

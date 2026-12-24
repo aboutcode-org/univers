@@ -1409,8 +1409,18 @@ def build_range_from_snyk_advisory_string(scheme: str, string: Union[str, List])
             snyk_constraints = item.strip().replace(" ", "")
             constraints = snyk_constraints.split(",")
         else:
-            snyk_constraints = item.strip()
-            constraints = snyk_constraints.split(" ")
+            # A space may separate bounds or a comparator from its version.
+            tokens = iter(item.split())
+            constraints = []
+            for token in tokens:
+                if token in vers_by_snyk_native_comparators:
+                    operand = next(tokens, "")
+                    if not operand or operand.startswith(tuple(vers_by_snyk_native_comparators)):
+                        raise ValueError(f"Missing version after {token!r} in {item!r}")
+                    token += operand
+                constraints.append(token)
+            if not constraints:
+                raise ValueError("Empty Snyk version range")
 
         for constraint in constraints:
             if any(comp in constraint for comp in "[]()"):
