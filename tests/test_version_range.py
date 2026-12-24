@@ -20,6 +20,7 @@ from univers.version_range import InvalidVersionRange
 from univers.version_range import MattermostVersionRange
 from univers.version_range import OpensslVersionRange
 from univers.version_range import PypiVersionRange
+from univers.version_range import RpmVersionRange
 from univers.version_range import VersionRange
 from univers.version_range import build_range_from_snyk_advisory_string
 from univers.version_range import from_gitlab_native
@@ -29,8 +30,21 @@ from univers.versions import IntdotVersion
 from univers.versions import LexicographicVersion
 from univers.versions import OpensslVersion
 from univers.versions import PypiVersion
+from univers.versions import RpmVersion
 from univers.versions import SemverVersion
 from univers.versions import Version
+
+
+def test_rpm_version_range_parses_multi_character_not_equal_comparator():
+    version_range = RpmVersionRange.from_native("<> 2.3")
+
+    assert len(version_range.constraints) == 1
+    assert version_range.constraints[0].comparator == "!="
+    assert str(version_range.constraints[0].version) == "2.3"
+    assert RpmVersion("2.4") in version_range
+    assert RpmVersion("2.3") not in version_range
+
+
 
 TEST_DATA_PARENT = Path(__file__).parent / "data" / "schema" / "range"
 TEST_DATA_PARENT_GITLAB = TEST_DATA_PARENT / "gitlab"
