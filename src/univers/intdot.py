@@ -67,8 +67,8 @@ class IntdotVersion:
         if self.original == other.original:
             return 0
 
-        lhlabels = self.extract_numeric_labels(self.original)
-        rhlabels = self.extract_numeric_labels(other.original)
+        lhlabels = [int(x) for x in self.extract_numeric_labels(self.original).split(".")]
+        rhlabels = [int(x) for x in self.extract_numeric_labels(other.original).split(".")]
 
         if lhlabels == rhlabels:
             return 0
