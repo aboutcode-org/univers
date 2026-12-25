@@ -253,3 +253,17 @@ def test_lexicographic_version():
     assert LexicographicVersion("Abc") < LexicographicVersion(None)
     assert LexicographicVersion("123") < LexicographicVersion("bbc")
     assert LexicographicVersion("2.3.4") > LexicographicVersion("1.2.3")
+
+
+def test_intdot_version_multidigit_segments():
+    from univers.versions import IntdotVersion
+    from univers.version_range import IntdotVersionRange
+
+    assert IntdotVersion("10.0") > IntdotVersion("2.0")
+    assert not (IntdotVersion("10.0") < IntdotVersion("2.0"))
+    assert IntdotVersion("10.0") > IntdotVersion("1.0")
+    assert IntdotVersion("1.10.0") > IntdotVersion("1.2.3")
+    assert IntdotVersion("1.2") == IntdotVersion("1.2")
+    assert not (IntdotVersion("1.2") < IntdotVersion("1.2.0"))
+    assert not (IntdotVersion("1.2") > IntdotVersion("1.2.0"))
+    assert IntdotVersion("10.0") not in IntdotVersionRange.from_string("vers:intdot/<2.0")
