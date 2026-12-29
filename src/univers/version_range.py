@@ -545,10 +545,13 @@ def split_req(string, comparators, default=None, strip=""):
     """
     constraint_string = remove_spaces(string).strip(strip)
 
-    for native_comparator, vers_comparator in comparators.items():
+    # Match the longest comparator first (for example, "<>" before "<"
+    # and "==" before "="). Using slicing also removes the exact comparator
+    # rather than treating its characters as a set.
+    for native_comparator in sorted(comparators, key=len, reverse=True):
         if constraint_string.startswith(native_comparator):
-            version = constraint_string.lstrip(native_comparator)
-            return vers_comparator, version
+            version = constraint_string[len(native_comparator) :]
+            return comparators[native_comparator], version
 
     if default:
         return default, constraint_string
