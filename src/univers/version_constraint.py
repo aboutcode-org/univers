@@ -298,7 +298,9 @@ class VersionConstraint:
         # Constraints are sorted by version**. The canonical ordering is the versions
         # order. The ordering of ``<version-constraint>`` is not significant otherwise
         # but this sort order is needed when check if a version is contained in a range.
-        constraints.sort()
+        # A tuple has no ``sort`` method, so build a sorted list instead of
+        # sorting in place; this also avoids mutating the caller's sequence.
+        constraints = sorted(constraints)
 
         return validate_comparators(constraints)
 
