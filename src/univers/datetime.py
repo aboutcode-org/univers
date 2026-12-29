@@ -91,18 +91,28 @@ class DatetimeVersion:
         self.parsed_stamp = dt.astimezone(timezone.utc)
 
     def __eq__(self, other):
+        if not isinstance(other, DatetimeVersion):
+            return NotImplemented
         return self.parsed_stamp == other.parsed_stamp
 
     def __lt__(self, other):
+        if not isinstance(other, DatetimeVersion):
+            return NotImplemented
         return self.parsed_stamp < other.parsed_stamp
 
     def __le__(self, other):
+        if not isinstance(other, DatetimeVersion):
+            return NotImplemented
         return self.parsed_stamp <= other.parsed_stamp
 
     def __gt__(self, other):
+        if not isinstance(other, DatetimeVersion):
+            return NotImplemented
         return self.parsed_stamp > other.parsed_stamp
 
     def __ge__(self, other):
+        if not isinstance(other, DatetimeVersion):
+            return NotImplemented
         return self.parsed_stamp >= other.parsed_stamp
 
     @classmethod
