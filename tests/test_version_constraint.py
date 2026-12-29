@@ -96,3 +96,45 @@ def test_invalid_vers_comparator_prefixes(spec):
             string=spec,
             version_class=versions.SemverVersion,
         )
+
+
+def test_validate_accepts_tuple_of_constraints():
+    # Regression test: validate() accepts tuples but used to call
+    # constraints.sort(), raising AttributeError for tuple inputs.
+    lower = VersionConstraint.from_string(
+        string=">=1.0.0",
+        version_class=versions.SemverVersion,
+    )
+    upper = VersionConstraint.from_string(
+        string="<2.0.0",
+        version_class=versions.SemverVersion,
+    )
+    # Unsorted tuple: validate must sort a copy, not the tuple itself.
+    assert VersionConstraint.validate((upper, lower)) is True
+    assert VersionConstraint.validate((lower, upper)) is True
+
+
+def test_validate_tuple_with_invalid_comparator_sequence():
+    first = VersionConstraint.from_string(
+        string="<1.0.0",
+        version_class=versions.SemverVersion,
+    )
+    second = VersionConstraint.from_string(
+        string="<=2.0.0",
+        version_class=versions.SemverVersion,
+    )
+    with pytest.raises(ValueError):
+        VersionConstraint.validate((first, second))
+
+
+def test_validate_tuple_with_duplicated_version():
+    first = VersionConstraint.from_string(
+        string=">=1.0.0",
+        version_class=versions.SemverVersion,
+    )
+    second = VersionConstraint.from_string(
+        string="<1.0.0",
+        version_class=versions.SemverVersion,
+    )
+    with pytest.raises(ValueError, match="duplicated Version"):
+        VersionConstraint.validate((first, second))
