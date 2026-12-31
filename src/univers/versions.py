@@ -239,7 +239,17 @@ class EnhancedSemanticVersion(semantic_version.Version):
 
 class SemverVersion(Version):
     """
-    Strict semver v2.0 with 3 segments.
+    Semver v2.0 version, parsed leniently with ``semantic_version.Version.coerce()``.
+
+    Parsing is not strict: missing minor and patch segments are set to 0, and any
+    segments after the patch are kept as build metadata. For example::
+
+    >>> str(SemverVersion("2").value)
+    '2.0.0'
+    >>> str(SemverVersion("2.0").value)
+    '2.0.0'
+    >>> str(SemverVersion("2.0.0.0.1").value)
+    '2.0.0+0.1'
     """
 
     @classmethod

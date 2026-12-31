@@ -88,6 +88,22 @@ def test_semver_version():
     assert SemverVersion("1.2.3+42") > SemverVersion("1.2.3+23")
 
 
+def test_semver_version_parsing_is_lenient():
+    # See https://github.com/aboutcode-org/univers/issues/16
+    assert SemverVersion("2") == SemverVersion("2.0.0")
+    assert SemverVersion("2.0") == SemverVersion("2.0.0")
+
+    # Segments after the patch are kept as build metadata, not rejected
+    assert SemverVersion.is_valid("2.0.0.0")
+    version = SemverVersion("2.0.0.0.1")
+    assert str(version.value) == "2.0.0+0.1"
+    assert version.major == 2
+    assert version.minor == 0
+    assert version.patch == 0
+    assert version.prerelease == ()
+    assert version.build == ("0", "1")
+
+
 def test_nginx_version():
     assert NginxVersion("1.2").is_stable
     assert NginxVersion("1.2.3").is_stable
