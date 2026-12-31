@@ -790,7 +790,18 @@ class MavenVersionRange(VersionRange):
 
         string = "".join(string.split(" "))
 
-        restrictions = maven.VersionRange(string).restrictions
+        parsed = maven.VersionRange(string)
+        if parsed.version is not None:
+            return cls(
+                constraints=[
+                    VersionConstraint(
+                        comparator="=",
+                        version=cls.version_class(str(parsed.version)),
+                    )
+                ]
+            )
+
+        restrictions = parsed.restrictions
         constraints = []
 
         for restriction in restrictions:
@@ -798,6 +809,12 @@ class MavenVersionRange(VersionRange):
             upper_bound = restriction.upper_bound
             lower_inclusive = restriction.lower_bound_inclusive
             upper_inclusive = restriction.upper_bound_inclusive
+
+            if lower_bound is None and upper_bound is None:
+                constraints.append(
+                    VersionConstraint(comparator="*", version_class=cls.version_class)
+                )
+                continue
 
             if lower_bound == upper_bound:
                 constraints.append(
@@ -848,6 +865,26 @@ class NugetVersionRange(MavenVersionRange):
 
     scheme = "nuget"
     version_class = versions.NugetVersion
+
+    @classmethod
+    def from_native(cls, string):
+        """
+        Return a VersionRange built from a NuGet version specifier ``string``.
+        """
+        stripped = "".join(string.split(" "))
+        parsed = maven.VersionRange(stripped)
+        if parsed.version is not None:
+            return cls(
+                constraints=[
+                    VersionConstraint(
+                        comparator=">=",
+                        version=cls.version_class(str(parsed.version)),
+                    )
+                ]
+            )
+        if any(r.lower_bound is None and r.upper_bound is None for r in parsed.restrictions):
+            raise InvalidVersionRange(f"Unbounded NuGet version range is not valid: {string!r}")
+        return super().from_native(string)
 
 
 class ComposerVersionRange(VersionRange):
